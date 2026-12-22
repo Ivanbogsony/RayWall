@@ -1,0 +1,12 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "layers": [
+    {
+      "type": "image",
+      "file": "../outside.png",
+      "w": 90,
+      "h": 90
+    }
+  ]
+}

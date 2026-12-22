@@ -1,0 +1,16 @@
+{
+  "format": "FrostWall",
+  "version": 1,
+  "id": "invalid",
+  "title": "Тест отказа импорта",
+  "description": "Векторная тестовая сцена",
+  "author": "FrostWall",
+  "minEngine": "1.0",
+  "scene": "scene.json",
+  "preview": "",
+  "tags": [
+    "луна"
+  ],
+  "license": "Личное использование, см. LICENSE.md",
+  "quality": "balanced"
+}

@@ -1,0 +1,152 @@
+{
+  "width": 1672,
+  "height": 941,
+  "fit": "cover",
+  "focus": [
+    0.01,
+    0.5
+  ],
+  "seed": 631,
+  "palette": {
+    "moon": "#ffecbb"
+  },
+  "profiles": {
+    "eco": 0.55,
+    "balanced": 1,
+    "smooth": 1.2
+  },
+  "parameters": [
+    "snow",
+    "wind",
+    "motion",
+    "warm"
+  ],
+  "clips": {
+    "float": [
+      0,
+      8,
+      8
+    ]
+  },
+  "layers": [
+    {
+      "type": "linear",
+      "w": 1672,
+      "h": 941,
+      "color": "#070c26",
+      "to": "#267a90"
+    },
+    {
+      "type": "stars",
+      "w": 1672,
+      "h": 570,
+      "count": 108
+    },
+    {
+      "type": "glow",
+      "x": 765,
+      "y": -5,
+      "w": 530,
+      "h": 530,
+      "color": "#a4f5ff",
+      "opacity": 0.52,
+      "rate": 1.1,
+      "phase": 0,
+      "role": "warm",
+      "screen": true
+    },
+    {
+      "type": "circle",
+      "x": 950,
+      "y": 180,
+      "w": 160,
+      "color": "$moon"
+    },
+    {
+      "type": "polygon",
+      "points": [
+        [
+          0,
+          650
+        ],
+        [
+          420,
+          405
+        ],
+        [
+          815,
+          670
+        ],
+        [
+          1380,
+          350
+        ],
+        [
+          1672,
+          630
+        ],
+        [
+          1672,
+          941
+        ],
+        [
+          0,
+          941
+        ]
+      ],
+      "color": "#132642"
+    },
+    {
+      "type": "smoke",
+      "x": 800,
+      "y": 750,
+      "w": 700,
+      "h": 240,
+      "count": 23,
+      "color": "#59abc4",
+      "opacity": 0.14
+    },
+    {
+      "type": "group",
+      "x": 830,
+      "y": 624,
+      "tracks": [
+        {
+          "key": "y",
+          "clip": "float",
+          "values": [
+            0,
+            -16,
+            0
+          ]
+        }
+      ],
+      "layers": [
+        {
+          "type": "round",
+          "x": 0,
+          "y": 0,
+          "w": 96,
+          "h": 64,
+          "radius": 14,
+          "color": "#dec89d"
+        },
+        {
+          "type": "radial",
+          "x": 25,
+          "y": 9,
+          "w": 46,
+          "h": 46,
+          "color": "#ffffbf",
+          "to": "#ea9031"
+        }
+      ]
+    },
+    {
+      "type": "snow",
+      "w": 1672,
+      "h": 941,
+      "count": 210
+    }
+  ]
+}

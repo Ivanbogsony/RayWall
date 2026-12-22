@@ -1,0 +1,17 @@
+{
+  "format": "FrostWall",
+  "version": 1,
+  "id": "winter",
+  "title": "Новогодняя ночь с твоим попугаем",
+  "description": "Зимний вечер у камина",
+  "author": "FrostWall",
+  "minEngine": "1.0",
+  "scene": "scene.json",
+  "preview": "preview.png",
+  "tags": [
+    "зима",
+    "попугай"
+  ],
+  "license": "Личное использование, см. LICENSE.md",
+  "quality": "balanced"
+}
