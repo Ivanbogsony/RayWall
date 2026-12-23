@@ -1,10 +1,13 @@
 #include "DesktopHost.h"
 #include "render.h"
 #include "beat.h"
+#include "audio.h"
 #include "movie.h"
 unique_ptr<Movie> movie;
-bool musical(const string& id){return id=="alienbeat"||movieFrames(id);}
-bool& soundOf(const string& id){return movieFrames(id)?cfg.movieSound:cfg.beatSound;}
+bool musical(const string &id) { return id == "alienbeat" || movieFrames(id); }
+bool &soundOf(const string &id) {
+  return movieFrames(id) ? cfg.movieSound : cfg.beatSound;
+}
 BeatPlayer beat;
 #include <dbt.h>
 #include <iomanip>
@@ -33,12 +36,16 @@ ofstream stats;
 const wchar_t *qualityText[] = {L"Экономичный", L"Сбалансированный",
                                 L"Плавный"};
 const wchar_t *activityText[] = {L"Спокойный", L"Обычный", L"Игривый"};
+bool gameOpen = false, cold = false;
 bool stopped() {
-  return paused || locked || dark || sleeping ||
+  return gameOpen || paused || locked || dark || sleeping ||
          (cfg.automatic && full && !preview) ||
          (preview && window && IsIconic(window));
 }
-int rate() { return gpu && gpu->cpu ? 15 : min(cfg.cap, array<int, 3>{24, 30, 60}[cfg.quality]); }
+int rate() {
+  return gpu && gpu->cpu ? 15
+                         : min(cfg.cap, array<int, 3>{24, 30, 60}[cfg.quality]);
+}
 void logText(wstring msg) {
   try {
     if (fs::exists(logfile) && fs::file_size(logfile) > 131072)
@@ -91,11 +98,14 @@ void readSettings() {
       for (int v : {c.wind, c.motion, c.light, c.warm, c.flicker, c.snow})
         if (v < 0 || v > 200)
           return;
-      c.tileSize=clamp(c.tileSize,55,125);
-      for(int* v:{&c.drift,&c.spin,&c.neon,&c.flakes}) *v=clamp(*v,0,200);
+      c.tileSize = clamp(c.tileSize, 55, 125);
+      for (int *v : {&c.drift, &c.spin, &c.neon, &c.flakes})
+        *v = clamp(*v, 0, 200);
       c.models &= 1023;
-      for(auto &v:c.orbit)v=clamp(v,0,200);
-      if(!c.models)c.models=1023;
+      for (auto &v : c.orbit)
+        v = clamp(v, 0, 200);
+      if (!c.models)
+        c.models = 1023;
       cfg = c;
     }
   } catch (...) {
@@ -127,7 +137,12 @@ void libraryScan() {
     if (library[i].id == cfg.id)
       selection = i;
 }
+void openForm();
+#include "dock.h"
 void releaseFrame() {
+  bars.close();
+  hideDock();
+  cold = false;
   beat.close();
   movie.reset();
   scene.reset();
@@ -151,28 +166,75 @@ void diagnostic() {
         << ',' << fps << ',' << stopped() << ',' << !!form << ',' << !!window
         << ',' << preview << ',' << cfg.quality << ',' << cfg.id << endl;
 }
-void toggleSound(const string& id) {
-  auto& sound=soundOf(id); sound=!sound;
-  if (!sound && scene && scene->info.id==id) beat.close();
-  beat.retry=0;
+void toggleSound(const string &id) {
+  auto &sound = soundOf(id);
+  sound = !sound;
+  if (!sound && scene && scene->info.id == id)
+    beat.close();
+  beat.retry = 0;
   save();
   update();
 }
+// Retain the presented desktop and its window while the decoder and scene data
+// sleep.
+void hibernate() {
+  if (!scene || cold || preview || bench)
+    return;
+  beat.close();
+  movie.reset();
+  if (mediaStarted) {
+    MFShutdown();
+    mediaStarted = false;
+  }
+  for (auto &[key, tex] : scene->textures) {
+    vector<UINT>().swap(tex.pixels);
+    tex.view.Reset();
+  }
+  if (gpu && gpu->cpu) {
+    vector<UINT>().swap(gpu->cpu->screen);
+    vector<Vertex>().swap(gpu->cpu->stream);
+  }
+  cold = true;
+}
 void frame(bool initial = false) {
+  if (cold) {
+    auto info = scene->info;
+    if (gpu->cpu)
+      gpu->cpu->screen.resize(size_t(gpu->W) * gpu->H);
+    scene = make_unique<Scene>(info.dir, gpu.get());
+    if (auto count = movieFrames(info.id)) {
+      movie = make_unique<Movie>(*gpu, info.dir, rate() > 30, count);
+      movie->resume(anim);
+    }
+    cold = false;
+    initial = true;
+  }
   double tm = now();
   if (!initial)
-    anim += clamp(tm - last, 0., .12) * (scene->info.id=="planet"?cfg.orbit[5]*.01:(scene->info.id=="vibe" || musical(scene->info.id))?1.:cfg.motion*.01);
+    anim += clamp(tm - last, 0., .12) *
+            (scene->info.id == "planet" ? cfg.orbit[5] * .01
+             : (scene->info.id == "vibe" || musical(scene->info.id))
+                 ? 1.
+                 : cfg.motion * .01);
   last = tm;
-  if (musical(scene->info.id) && soundOf(scene->info.id) && !bench && !stopped() && tm>=beat.retry) {
-    if (!beat.sync(window,scene->info.dir,anim,movie?movie->count:412)) {
+  if (musical(scene->info.id) && soundOf(scene->info.id) && !bench &&
+      !stopped() && tm >= beat.retry) {
+    if (!beat.sync(window, scene->info.dir, anim, movie ? movie->count : 412)) {
       beat.close();
-      beat.retry=tm+5;
-      status=L"Звук недоступен. Проверьте устройство вывода и файл beat.pcm";
+      beat.retry = tm + 5;
+      status = L"Звук недоступен. Проверьте устройство вывода и файл beat.pcm";
       logText(status);
     }
   }
+  if (scene->info.id == "cava" && !preview && !bench && !stopped())
+    bars.tick();
+  else
+    bars.close();
   Painter p{*gpu, *scene, anim};
-  if(movie)movie->draw(p);else p.frame();
+  if (movie)
+    movie->draw(p);
+  else
+    p.frame();
   total++;
   frames++;
   dirty = false;
@@ -187,8 +249,10 @@ bool play(int index, bool asPreview = false, bool recovering = false) {
   auto m = library.at(index);
   bool rendering = false;
   try {
-    if (!window || !IsWindow(window) || asPreview != preview || rebuild ||
-        (gpu && gpu->cpu && (movie?movie->count:0)!=movieFrames(m.id)) ||
+    if (cold || !window || !IsWindow(window) || asPreview != preview ||
+        rebuild ||
+        (gpu && gpu->cpu &&
+         (scene ? movieFrames(scene->info.id) : 0) != movieFrames(m.id)) ||
         (!asPreview && !DesktopHost::valid(shell, window))) {
       releaseFrame();
       rebuild = false;
@@ -200,8 +264,8 @@ bool play(int index, bool asPreview = false, bool recovering = false) {
                 L" icons " + to_wstring((uintptr_t)shell.icons) + L" raised " +
                 to_wstring(shell.raised) + L" size " + to_wstring(w) + L"x" +
                 to_wstring(h));
-        check(window,
-              "Не удалось подключиться к рабочему столу. Дождитесь загрузки Проводника и нажмите «Применить».");
+        check(window, "Не удалось подключиться к рабочему столу. Дождитесь "
+                      "загрузки Проводника и нажмите «Применить».");
       } else {
         w = min(1000, w * 3 / 4);
         h = w * 9 / 16;
@@ -227,31 +291,50 @@ bool play(int index, bool asPreview = false, bool recovering = false) {
     auto tmp = make_unique<Scene>(m.dir, gpu.get());
     beat.close();
     unique_ptr<Movie> video;
-    if(bool(movieFrames(m.id)))video=make_unique<Movie>(*gpu,m.dir,rate()>30,movieFrames(m.id));
-    movie=move(video);
+    if (bool(movieFrames(m.id)))
+      video = make_unique<Movie>(*gpu, m.dir, rate() > 30, movieFrames(m.id));
+    movie = move(video);
+    hideDock();
+    bars.close();
     scene = move(tmp);
+    cold = false;
     diagnostic();
     anim = 0;
     if (preview)
       ShowWindow(window, SW_SHOW);
     else {
       check(DesktopHost::show(shell, window),
-            "Проводник изменил порядок окон рабочего стола. Нажмите «Применить» ещё раз.");
+            "Проводник изменил порядок окон рабочего стола. Нажмите "
+            "«Применить» ещё раз.");
       logText(shell.raised ? L"Desktop OK: icons > layered alpha 255 > WorkerW"
                            : L"Desktop OK: classic WorkerW");
     }
     rendering = true;
-    full=!bench && !preview && cfg.automatic && DesktopHost::appActive(window);
+    full =
+        !bench && !preview && cfg.automatic && DesktopHost::appActive(window);
     frame(true);
     rendering = false;
-    if(bench&&!preview){
-      bool above=false;
-      HWND top=shell.raised?window:shell.parent;
-      for(HWND v=GetWindow(top,GW_HWNDPREV);v;v=GetWindow(v,GW_HWNDPREV))if(v==(shell.raised?shell.icons:GetParent(shell.icons)))above=true;
-      logText(L"Desktop Z check "+to_wstring(above)+L" visible "+to_wstring(IsWindowVisible(window))+L" disabled "+to_wstring(!IsWindowEnabled(window)));
-      if(gpu->cpu&&secLimit<30&&phaseNo==1){
-       auto&s=*gpu->cpu;BITMAPFILEHEADER f{};f.bfType=0x4d42;f.bfOffBits=sizeof(f)+sizeof(BITMAPINFOHEADER);f.bfSize=f.bfOffBits+DWORD(s.screen.size()*4);
-       ofstream shot(root/"frame.bmp",ios::binary);shot.write((char*)&f,sizeof f);shot.write((char*)&s.bmi.bmiHeader,sizeof(BITMAPINFOHEADER));shot.write((char*)s.screen.data(),s.screen.size()*4);}
+    if (bench && !preview) {
+      bool above = false;
+      HWND top = shell.raised ? window : shell.parent;
+      for (HWND v = GetWindow(top, GW_HWNDPREV); v;
+           v = GetWindow(v, GW_HWNDPREV))
+        if (v == (shell.raised ? shell.icons : GetParent(shell.icons)))
+          above = true;
+      logText(L"Desktop Z check " + to_wstring(above) + L" visible " +
+              to_wstring(IsWindowVisible(window)) + L" disabled " +
+              to_wstring(!IsWindowEnabled(window)));
+      if (gpu->cpu && secLimit < 30 && phaseNo == 1) {
+        auto &s = *gpu->cpu;
+        BITMAPFILEHEADER f{};
+        f.bfType = 0x4d42;
+        f.bfOffBits = sizeof(f) + sizeof(BITMAPINFOHEADER);
+        f.bfSize = f.bfOffBits + DWORD(s.screen.size() * 4);
+        ofstream shot(root / "frame.bmp", ios::binary);
+        shot.write((char *)&f, sizeof f);
+        shot.write((char *)&s.bmi.bmiHeader, sizeof(BITMAPINFOHEADER));
+        shot.write((char *)s.screen.data(), s.screen.size() * 4);
+      }
     }
     if (!preview) {
       cfg.id = m.id;
@@ -308,15 +391,20 @@ bool importFolder(P folder) {
     if (plain(folder / "README.txt") &&
         fs::file_size(folder / "README.txt") <= 65536)
       fs::copy_file(folder / "README.txt", stageDir / "README.txt");
-    if(bool(movieFrames(m.id))){
-      for(auto name:{"eco.mp4","full.mp4"}){
-        auto path=folder/"assets"/name;
-        check(plain(folder/"assets")&&plain(path)&&fs::is_regular_file(path)&&fs::file_size(path)<134217728,"Видео недоступно");
-        fs::copy_file(path,stageDir/"assets"/name);
+    if (bool(movieFrames(m.id))) {
+      for (auto name : {"eco.mp4", "full.mp4"}) {
+        auto path = folder / "assets" / name;
+        check(plain(folder / "assets") && plain(path) &&
+                  fs::is_regular_file(path) && fs::file_size(path) < 134217728,
+              "Видео недоступно");
+        fs::copy_file(path, stageDir / "assets" / name);
       }
     }
-    if (musical(m.id) && BeatPlayer::available(folder,(movieFrames(m.id)?movieFrames(m.id):412)*3200))
-      fs::copy_file(folder/"assets"/"beat.pcm", stageDir/"assets"/"beat.pcm");
+    if (musical(m.id) &&
+        BeatPlayer::available(
+            folder, (movieFrames(m.id) ? movieFrames(m.id) : 412) * 3200))
+      fs::copy_file(folder / "assets" / "beat.pcm",
+                    stageDir / "assets" / "beat.pcm");
     Scene verified(stageDir, nullptr);
     check(verified.info.id == m.id, "Изменился id при копировании");
     fs::rename(stageDir, dest);
@@ -387,7 +475,7 @@ void menu() {
   auto h = CreatePopupMenu(), list = CreatePopupMenu();
   AppendMenu(h, 0, 1, L"Открыть настройки");
   if (scene && musical(scene->info.id))
-    AppendMenu(h,soundOf(scene->info.id)?MF_CHECKED:0,5,L"Звук обоев");
+    AppendMenu(h, soundOf(scene->info.id) ? MF_CHECKED : 0, 5, L"Звук обоев");
   AppendMenu(h, 0, 2, paused ? L"Продолжить" : L"Пауза");
   for (int i = 0; i < int(library.size()); i++)
     AppendMenu(list, cfg.id == library[i].id && cfg.applied ? MF_CHECKED : 0,
@@ -409,7 +497,8 @@ void menu() {
     toggle();
   if (r == 3)
     quit = true;
-  if (r == 5 && scene) toggleSound(scene->info.id);
+  if (r == 5 && scene)
+    toggleSound(scene->info.id);
   if (r == 4)
     disableWallpaper();
   if (r >= 100) {
@@ -553,7 +642,7 @@ void run() {
   HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, 2, TIMER_ALL_ACCESS);
   if (!timer)
     timer = CreateWaitableTimer(nullptr, FALSE, nullptr);
-  double checkTime = 0, idleStart=0, focusTime=0;
+  double checkTime = 0, idleStart = 0, focusTime = 0;
   last = lastStats = now();
   while (!quit) {
     MSG msg;
@@ -568,13 +657,20 @@ void run() {
     auto tm = now();
     if (tm >= focusTime) {
       focusTime = tm + (window && cfg.automatic && !preview ? .12 : .45);
-      bool wasCovered=full;
-      full = !bench && !preview && cfg.automatic && window && DesktopHost::appActive(window);
-      if(wasCovered!=full) update();
-      if(wasCovered && !full){last=tm;nextFrame=tm;dirty=true;}
+      bool wasCovered = full;
+      full = !bench && !preview && cfg.automatic && window &&
+             DesktopHost::appActive(window);
+      if (wasCovered != full)
+        update();
+      if (wasCovered && !full) {
+        last = tm;
+        nextFrame = tm;
+        dirty = true;
+      }
     }
-    if(tm>=checkTime){
-      checkTime=tm+.45;
+    if (tm >= checkTime) {
+      checkTime = tm + .45;
+      syncDock();
       if (!registered)
         installTray();
       if (window && !preview && !DesktopHost::valid(shell, window))
@@ -594,15 +690,17 @@ void run() {
         break;
       stepTest();
     }
-    if (window && scene && gpu && !locked && !dark && !sleeping &&
+    if (window && scene && gpu && !locked && !dark && !sleeping && !gameOpen &&
         !(cfg.automatic && full && !preview) &&
         ((!stopped() && tm >= nextFrame) || dirty)) {
       try {
         frame(dirty || stopped());
         nextFrame = tm + 1. / rate();
-        if(nextFrame < now()) nextFrame=now()+.004;
+        if (nextFrame < now())
+          nextFrame = now() + .004;
       } catch (const exception &e) {
-        if (cfg.hardware && !bench && !preview && DesktopHost::valid(shell, window))
+        if (cfg.hardware && !bench && !preview &&
+            DesktopHost::valid(shell, window))
           cfg.hardware = false;
         releaseFrame();
         logText(wide(e.what()));
@@ -612,12 +710,16 @@ void run() {
         lastRetry = now();
       }
     }
-    if (!stopped()) idleStart=0;
+    if (!stopped())
+      idleStart = 0;
     if (stopped()) {
       beat.stop();
+      bars.close();
 
-      if(!idleStart) idleStart=tm;
-      if(tm-idleStart>8 && beat.buffer) beat.close();
+      if (!idleStart)
+        idleStart = tm;
+      if (tm - idleStart > 6)
+        hibernate();
       last = now();
       nextFrame = last;
     }
@@ -629,7 +731,7 @@ void run() {
       diagnostic();
       update();
     }
-    double wait = min({focusTime,checkTime, lastStats + 1});
+    double wait = min({focusTime, checkTime, lastStats + 1});
     if (window && scene && !stopped())
       wait = min(wait, nextFrame);
     double delay = clamp(wait - now(), .0004, .9);
@@ -650,7 +752,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
   start = now();
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-  HRESULT mfInit=MFStartup(MF_VERSION);
+
   wchar_t path[32768];
   GetModuleFileNameW(nullptr, path, 32768);
   exe = path;
@@ -659,13 +761,17 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
   auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
   wstring arg = argc > 1 ? argv[1] : L"";
   P src = argc > 2 ? argv[2] : L"";
-  bench = arg == L"--measure" || arg == L"--stress"||arg==L"--measure-d3d";
-  if(bench) cfg.hardware=arg==L"--measure-d3d";
+  bench = arg == L"--measure" || arg == L"--stress" || arg == L"--measure-d3d";
+  if (bench)
+    cfg.hardware = arg == L"--measure-d3d";
   stress = arg == L"--stress";
   if (bench)
     secLimit = clamp(argc > 2 ? _wtoi(argv[2]) : (stress ? 65 : 910), 5, 86400);
-  bool movieTest=bench&&argc>3&&wstring(argv[3])==L"ascension";
-  if(movieTest&&argc>4&&wstring(argv[4])==L"60"){cfg.quality=2;cfg.cap=60;}
+  bool movieTest = bench && argc > 3 && wstring(argv[3]) == L"ascension";
+  if (movieTest && argc > 4 && wstring(argv[4]) == L"60") {
+    cfg.quality = 2;
+    cfg.cap = 60;
+  }
   LocalFree(argv);
   showMsg = RegisterWindowMessage(L"FrostWall.Raise.1");
   applyMsg = RegisterWindowMessage(L"FrostWall.Apply.1");
@@ -710,6 +816,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
       root = root / "tests" / to_string(GetCurrentProcessId());
     for (auto folder : {"cache", "wallpapers", "logs"})
       fs::create_directories(root / folder);
+    appPaths(false);
     settings = root / "settings.json";
     logfile = root / "logs" / "FrostWall.log";
     if (bench) {
@@ -720,21 +827,32 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
       diagnostic();
     } else
       readSettings();
-    if(arg==L"--apply" && src==L"vibe")cfg.id="vibe";
-    if(arg==L"--apply" && src==L"planet")cfg.id="planet";
-    if(apply && src==L"chess")cfg.id="chess";
-    if(apply && src==L"prism")cfg.id="prism";
-    if((apply && src==L"ascension")||movieTest)cfg.id="ascension";
+    if (arg == L"--apply" && src == L"vibe")
+      cfg.id = "vibe";
+    if (arg == L"--apply" && src == L"planet")
+      cfg.id = "planet";
+    if (apply && src == L"chess")
+      cfg.id = "chess";
+    if (apply && src == L"prism")
+      cfg.id = "prism";
+    if ((apply && src == L"ascension") || movieTest)
+      cfg.id = "ascension";
+    if (apply && (src == L"launch" || src == L"cava" || src == L"winter" ||
+                  src == L"alien" || src == L"alienbeat"))
+      cfg.id = src.string();
     libraryScan();
     auto reg = [](const wchar_t *name, WNDPROC proc) {
       WNDCLASSW c{};
       c.lpfnWndProc = proc;
       c.lpszClassName = name;
+      if (proc == dockProc)
+        c.style |= CS_DBLCLKS;
       c.hInstance = inst;
       c.hCursor = LoadCursor(nullptr, IDC_ARROW);
       c.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
       check(RegisterClassW(&c) != 0, "Класс окна");
     };
+    reg(L"FW.Dock", dockProc);
     reg(L"FW.Frame", surface);
     reg(L"FW.Control", control);
     reg(L"FW.Options", UI::proc);
@@ -768,8 +886,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     }
     if (arg == L"--import" && !src.empty())
       importFolder(src);
-    if (!bench &&
-        ((!apply && !cfg.minimized) || !cfg.applied || arg == L"--import" || !registered))
+    if (!bench && ((!apply && !cfg.minimized) || !cfg.applied ||
+                   arg == L"--import" || !registered))
       openForm();
     diagnostic();
     phaseNo = 2;
@@ -793,8 +911,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
   }
   if (lock)
     CloseHandle(lock);
-  if(SUCCEEDED(mfInit))MFShutdown();
+  if (mediaStarted)
+    MFShutdown();
   CoUninitialize();
   return result;
 }
-

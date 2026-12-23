@@ -1,7 +1,7 @@
 // Local coordinates are relative to the centre of the moving perch.
 {
   auto *bird = &scene.textures.at("assets/king.png");
-  auto *face = &scene.textures.at("assets/sony.png");
+
   float phase = t * .94f;
   float x = 1253 + 9 * sinf(phase * .66f), y = 653 + 13 * sinf(phase);
   float dx = mx - x + 20, dy = my - y + 202;
@@ -17,14 +17,14 @@
   follow(scene.gaze.x, scene.velocity.x, hover ? tanhf(dx / 320) : 0);
   follow(scene.gaze.y, scene.velocity.y, hover ? tanhf(dy / 285) : 0);
   float gx = scene.gaze.x, gy = scene.gaze.y;
-  float lean = .049f * sinf(t * .82f) + .037f * gx;
+  float lean = .012f * sinf(t * .82f) + .007f * gx;
   float size = 247 + 4 * cosf(phase);
   Tile badge{9,
              x,
              y,
              size,
-             .19f * cosf(.83f * t) + gx * .115f,
-             -.09f + .10f * sinf(t * .74f) - gy * .09f,
+             .075f * cosf(.83f * t) + gx * .032f,
+             -.03f + .034f * sinf(t * .74f) - gy * .026f,
              lean,
              0,
              1,
@@ -64,12 +64,42 @@
     surface(
         bird, {1096, 536, 422, 403}, 5, 5,
         [&](float a, float b) { return point(panel(a, b, depth)); }, 1);
-  surface(
-      face, {.5f, 3.5f, 76, 54}, 5, 5,
-      [&](float a, float b) {
-        return point(panel(.138f + .724f * a, .195f + .61f * b, .064f));
-      },
-      1);
+  // Plot the original emblem directly on the enamel. Both ends of every
+  // stroke share the front plane of the rim, including its perspective.
+  auto ink = [&](float a, float b) {
+    return panel(.5f + a / 248, .5f + b / 227, .06f);
+  };
+  auto stroke = [&](float x1, float y1, float x2, float y2) {
+    Pt p = ink(x1, y1), q = ink(x2, y2);
+    auto c = col(y1 > 29 ? 0xffdda4 : 0x79efff);
+    beam(p, q, 7, fade(c, .17f));
+    beam(p, q, 3.8f, c);
+    disk(p.x, p.y, 1.9f, 1.9f, c);
+    disk(q.x, q.y, 1.9f, 1.9f, c);
+  };
+  auto arcMark = [&](float cx, float cy, float rx, float ry, float a, float b) {
+    for (int k = 0; k < 18; k++) {
+      float u = a + (b - a) * k / 18, v = a + (b - a) * (k + 1) / 18;
+      stroke(cx + rx * cosf(u), cy + ry * sinf(u), cx + rx * cosf(v),
+             cy + ry * sinf(v));
+    }
+  };
+  for (float y0 : {-43.f, 0.f, 43.f})
+    stroke(-64, y0 - 16, -64, y0 + 16);
+  for (int row = 0; row < 2; row++) {
+    float y0 = row * 43 - 38;
+    for (float a : {-47.f, -26.f})
+      stroke(a, y0, a + 10, y0);
+    if (!row)
+      stroke(17, y0, 27, y0);
+    arcMark(row ? 55 : 48, y0, 9, 10, 0, tau);
+  }
+  arcMark(-3, -38, 11, 16, -1.34f, 1.34f);
+  stroke(12, -11, 0, 5);
+  stroke(0, 5, 12, 16);
+  stroke(18, 5, 28, 5);
+  stroke(-49, 59, -9, 59);
+  arcMark(0, 43, 11, 16, -1.36f, 1.36f);
   float pulse = .5f + .5f * cosf(t * 2.7f);
   shine(x, y, 110, 81, col(0x00aaff, light * (.07f + .12f * pulse)));
   for (int i = 0; i < 2; i++) {

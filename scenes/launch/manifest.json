@@ -1,0 +1,16 @@
+{
+  "format": "FrostWall",
+  "version": 1,
+  "id": "launch",
+  "title": "AI Dock · BETA",
+  "description": "Двойной щелчок по значку открывает приложение. Бета-версия может работать нестабильно.",
+  "author": "FrostWall",
+  "minEngine": "1.0",
+  "scene": "scene.json",
+  "preview": "preview.png",
+  "tags": [
+    "winter"
+  ],
+  "license": "FrostWall / LobeIcons MIT",
+  "quality": "balanced"
+}

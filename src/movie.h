@@ -2,6 +2,7 @@
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
+bool mediaStarted=false;
 struct Movie {
   ComPtr<IMFSourceReader> reader;
   ComPtr<ID3D11Texture2D> texture;
@@ -10,6 +11,7 @@ struct Movie {
   int index = -1, w, h, rate, count;
   Movie(GPU &g, const P &dir, bool smooth, int frames)
       : w(1920), h(1080), rate(smooth ? 60 : 30), count(frames) {
+    if(!mediaStarted){hr(MFStartup(MF_VERSION),"Media Foundation");mediaStarted=true;}
     auto path = dir / "assets" / (smooth ? "full.mp4" : "eco.mp4");
     check(plain(dir / "assets") && plain(path) && fs::is_regular_file(path) &&
               fs::file_size(path) < 134217728,
@@ -46,7 +48,15 @@ struct Movie {
          "NV12 view");
     }
   }
-  void next(bool copy, GPU &g) {
+  bool seeking=false;
+  void resume(double seconds){
+    int target=int(fmod(seconds,count/60.)*rate);
+    if(target<rate)return;
+    PROPVARIANT pos{};pos.vt=VT_I8;
+    pos.hVal.QuadPart=LONGLONG(target-1)*10000000/rate;
+    seeking=SUCCEEDED(reader->SetCurrentPosition(GUID_NULL,pos));
+  }
+  void next(int target, GPU &g) {
     ComPtr<IMFSample> sample;
     for (int k = 0; k < 8 && !sample; k++) {
       DWORD flags = 0;
@@ -58,7 +68,12 @@ struct Movie {
     }
     check(!!sample, "Видео закончилось раньше времени");
     ++index;
-    if (!copy)
+    if(seeking){
+      LONGLONG t=0;
+      if(SUCCEEDED(sample->GetSampleTime(&t)))index=clamp(int(round(t*1.e-7*rate)),0,target);
+      seeking=false;
+    }
+    if (index!=target)
       return;
     ComPtr<IMFMediaBuffer> buf;
     hr(sample->ConvertToContiguousBuffer(&buf), "MF buffer");
@@ -115,7 +130,7 @@ struct Movie {
     }
 
     while (index < target)
-      next(index + 1 == target,g);
+      next(target,g);
     float scale = max(float(g.H)/h,float(g.W)/w), width = w*scale, left = (g.W-width)/2, top=(g.H-h*scale)/2;
     if (g.cpu) {
       vector<int> xs(g.W);

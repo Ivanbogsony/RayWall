@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(FrostWall VERSION 2.0 LANGUAGES CXX RC)
+project(FrostWall VERSION 2.1 LANGUAGES CXX RC)
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
  message(FATAL_ERROR "Windows x64 required")
 endif()
@@ -24,12 +24,12 @@ else()
 endif()
 target_compile_definitions(FrostWall PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE _WIN32_WINNT=0x0A00)
 target_include_directories(FrostWall PRIVATE vendor ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(FrostWall PRIVATE mfplat mfreadwrite mfuuid dsound d3d11 dxgi windowscodecs ole32 uuid shell32 comctl32 dwmapi wtsapi32 powrprof advapi32 gdi32 user32 psapi msimg32)
+target_link_libraries(FrostWall PRIVATE mfplat mfreadwrite mfuuid dsound d3d11 dxgi windowscodecs ole32 uuid shell32 comctl32 dwmapi wtsapi32 powrprof advapi32 gdi32 user32 psapi msimg32 comdlg32 ksuser)
 if(MINGW)
  target_link_options(FrostWall PRIVATE -municode)
 endif()
 install(TARGETS FrostWall RUNTIME DESTINATION .)
-install(DIRECTORY scenes examples DESTINATION .)
+install(DIRECTORY scenes examples gallery DESTINATION .)
 
 
 

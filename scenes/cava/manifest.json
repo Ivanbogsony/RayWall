@@ -1,0 +1,16 @@
+{
+  "format": "FrostWall",
+  "version": 1,
+  "id": "cava",
+  "title": "CAVA · Полярный звук",
+  "description": "Спектр звука системы. В предпросмотре показан деморежим.",
+  "author": "FrostWall",
+  "minEngine": "1.0",
+  "scene": "scene.json",
+  "preview": "preview.png",
+  "tags": [
+    "winter"
+  ],
+  "license": "FrostWall / LobeIcons MIT",
+  "quality": "balanced"
+}

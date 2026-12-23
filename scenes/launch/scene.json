@@ -1,0 +1,18 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "layers": [
+    {
+      "type": "rect",
+      "w": 1920,
+      "h": 1080,
+      "color": "#101e32"
+    },
+    {
+      "type": "image",
+      "file": "assets/faces.png",
+      "w": 864,
+      "h": 864
+    }
+  ]
+}

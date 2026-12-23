@@ -1,4 +1,5 @@
 #pragma once
+#ifdef _WIN32
 #include <windows.h>
 #include "json.hpp"
 #include "shader.h"
@@ -20,6 +21,9 @@
 #include <wrl/client.h>
 #include <wtsapi32.h>
 using Microsoft::WRL::ComPtr;
+#else
+#include "unix.h"
+#endif
 namespace fs = std::filesystem;
 using J = nlohmann::json;
 using namespace std;
@@ -28,6 +32,7 @@ using Clock = chrono::steady_clock;
 double now() {
   return chrono::duration<double>(Clock::now().time_since_epoch()).count();
 }
+#ifdef _WIN32
 wstring wide(string s) {
   int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(),
                               int(s.size()), nullptr, 0);
@@ -37,10 +42,14 @@ wstring wide(string s) {
                         a.data(), n);
   return a;
 }
+#else
+
+#endif
 void check(bool a, string s) {
   if (!a)
     throw runtime_error(s);
 }
+#ifdef _WIN32
 void hr(HRESULT r, const char *s) {
   if (FAILED(r)) {
     char b[32];
@@ -48,6 +57,9 @@ void hr(HRESULT r, const char *s) {
     throw runtime_error(string(s) + b);
   }
 }
+#else
+
+#endif
 P home, root;
 struct Settings {
   int quality = 1, cap = 30, snow = 100, wind = 100, light = 100, flicker = 100,
@@ -66,8 +78,12 @@ struct Settings {
                                               collide, interact, festive, fireworks, countdown, story,orbit,pilot,tracking,beatSound,movieSound,ultra)
 } cfg;
 bool plain(P f) {
+#ifdef _WIN32
   auto a = GetFileAttributesW(f.c_str());
   return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_REPARSE_POINT);
+#else
+  return !fs::is_symlink(f);
+#endif
 }
 J readJ(P p, size_t limit = 524288) {
   check(plain(p) && fs::is_regular_file(p) && fs::file_size(p) <= limit,
@@ -147,7 +163,11 @@ Mat T(float x, float y) { return {1, 0, 0, 1, x, y}; }
 Mat Z(float a, float b) { return {a, 0, 0, b}; }
 Mat R(float a) { return {cosf(a), sinf(a), -sinf(a), cosf(a)}; }
 struct Tex {
+#ifdef _WIN32
   ComPtr<ID3D11ShaderResourceView> view;
+#else
+
+#endif
   UINT w, h;
   int sw=0,sh=0;
   vector<UINT> pixels;
@@ -157,6 +177,7 @@ struct Vertex {
   C col, fx;
 };
 #include "software.h"
+#ifdef _WIN32
 struct GPU {
   HWND output;
   unique_ptr<Surface> cpu;
@@ -179,7 +200,7 @@ struct GPU {
   Tex *tex = nullptr;
   int mode = 0;
   GPU(HWND win, int w, int h, int nativeMovie=0) : output(win), W(w), H(h) {
-    if(!cfg.hardware){
+    if(!win || !cfg.hardware){
       double budget=nativeMovie ? (nativeMovie==1004?1920.*1080:1280.*720) : 960.*540;
       if(win && double(w)*h > budget){
         double scale=sqrt(budget/(double(w)*h));
@@ -313,3 +334,19 @@ struct GPU {
   }
 };
 
+
+#else
+struct GPU{
+ HWND output;int W,H;
+ unique_ptr<Surface> cpu;
+ UINT count=0;Tex* tex=nullptr;int mode=0;
+ GPU(HWND win,int w,int h):output(win),W(w),H(h),cpu(make_unique<Surface>(win,w,h)){}
+ void begin(){}
+ void flush(){if(count)cpu->submit(count,tex,mode);count=0;}
+ Vertex* get(Tex* t,int blend,UINT n=6){
+   if(count&&(t!=tex||blend!=mode||count+n>2048))flush();
+   tex=t;mode=blend;auto v=cpu->batch.data()+count;count+=n;return v;
+ }
+ void end(){flush();cpu->present();}
+};
+#endif

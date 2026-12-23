@@ -114,7 +114,7 @@ void party() {
       }
     }
   POINT mouse{};
-  bool hover = (planet?cfg.tracking:cfg.interact) && GetCursorPos(&mouse);
+  bool hover = (planet?cfg.tracking:cfg.interact) && g.output && GetCursorPos(&mouse);
   if (hover && g.output){
     ScreenToClient(g.output, &mouse);
     RECT r{};

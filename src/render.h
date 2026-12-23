@@ -1,5 +1,6 @@
 #pragma once
 #include "scene.h"
+#include "special.h"
 struct Painter {
   GPU &g;
   Scene &scene;
@@ -234,15 +235,21 @@ struct Painter {
     }
   }
   #include "party.h"
+#include "polar.h"
   void frame() {
     t = float(fmod(time, 65536));
+    if(isSpecial(scene.info.id)){polar();return;}
     flame = (.51f + cfg.flicker * .01f *
                         (.12f * sinf(t * 5) + .07f * sinf(t * 11.2f))) *
             cfg.warm * .01f;
     if(scene.info.id=="vibe" || scene.info.id=="planet"){
       g.begin();
       if(g.cpu) fill(g.cpu->screen.begin(),g.cpu->screen.end(),0xff000000u);
+#ifdef _WIN32
       else {float black[4]={0,0,0,1};g.ctx->ClearRenderTargetView(g.target.Get(),black);}
+#else
+
+#endif
       party();
       g.end();
       return;

@@ -25,6 +25,7 @@ Manifest manifest(P path) {
   check(j.contains("tags") && j["tags"].is_array(), "manifest.json: tags");
   return {path, id, title, preview};
 }
+#ifdef _WIN32
 struct Image {
   ComPtr<IWICBitmapDecoder> decoder;
   ComPtr<IWICBitmapFrameDecode> frame;
@@ -63,6 +64,11 @@ struct Image {
       bool direct=backdrop&&g->W*g->H<=2500000&&fabs(float(g->W)/g->H-float(w)/h)<.005f;
       t.sw=direct?g->W:!backdrop&&w>=900?int(w+1)/2:w;
       t.sh=direct?g->H:!backdrop&&h>=900?int(h+1)/2:h;
+      if(!g->output&&!direct){
+        // Keep UVs in atlas coordinates, only reduce storage for the small preview.
+        double ratio=min(1.,480./max(w,h));
+        t.sw=max(1,int(round(w*ratio)));t.sh=max(1,int(round(h*ratio)));
+      }
       ComPtr<IWICBitmapScaler> scaler;
       IWICBitmapSource* source=convert.Get();
       if(t.sw!=int(w)||t.sh!=int(h)){
@@ -106,6 +112,9 @@ struct Image {
          "Текстура");
   }
 };
+#else
+#include "bitmap.h"
+#endif
 enum Kind {
   GROUP,
   IMAGE,
