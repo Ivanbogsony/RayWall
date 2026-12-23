@@ -1,0 +1,136 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "fit": "cover",
+  "seed": 318,
+  "parameters": [
+    "snow",
+    "wind",
+    "motion"
+  ],
+  "clips": {
+    "drift": [
+      0,
+      12,
+      12
+    ]
+  },
+  "layers": [
+    {
+      "type": "linear",
+      "w": 1920,
+      "h": 1080,
+      "color": "#060D28",
+      "to": "#386993"
+    },
+    {
+      "type": "stars",
+      "w": 1920,
+      "h": 640,
+      "count": 190,
+      "size": 3,
+      "color": "#D7F9FF"
+    },
+    {
+      "type": "glow",
+      "x": 990,
+      "y": 12,
+      "w": 720,
+      "h": 720,
+      "color": "#72BFFF",
+      "opacity": 0.65,
+      "screen": true
+    },
+    {
+      "type": "circle",
+      "x": 1230,
+      "y": 252,
+      "w": 240,
+      "color": "#FFEDBA"
+    },
+    {
+      "type": "polygon",
+      "color": "#182E53",
+      "points": [
+        [
+          0,
+          645
+        ],
+        [
+          496,
+          295
+        ],
+        [
+          888,
+          628
+        ],
+        [
+          1120,
+          440
+        ],
+        [
+          1530,
+          690
+        ],
+        [
+          1920,
+          447
+        ],
+        [
+          1920,
+          840
+        ],
+        [
+          0,
+          840
+        ]
+      ]
+    },
+    {
+      "type": "linear",
+      "y": 740,
+      "w": 1920,
+      "h": 340,
+      "color": "#307A91",
+      "to": "#091937"
+    },
+    {
+      "type": "ellipse",
+      "x": 1130,
+      "y": 824,
+      "w": 440,
+      "h": 12,
+      "color": "#FFEAB3",
+      "opacity": 0.65,
+      "tracks": [
+        {
+          "key": "x",
+          "clip": "drift",
+          "values": [
+            0,
+            46,
+            0
+          ]
+        },
+        {
+          "key": "opacity",
+          "clip": "drift",
+          "values": [
+            1,
+            0.4,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "type": "snow",
+      "w": 1920,
+      "h": 1080,
+      "count": 160,
+      "speed": 34,
+      "size": 4,
+      "color": "#EBFBFF"
+    }
+  ]
+}

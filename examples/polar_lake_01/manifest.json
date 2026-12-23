@@ -1,0 +1,17 @@
+{
+  "format": "FrostWall",
+  "version": 1,
+  "id": "polar_lake_01",
+  "title": "Полярное озеро",
+  "description": "Луна над озером и медленный снег",
+  "author": "Автор",
+  "license": "Личное использование",
+  "quality": "balanced",
+  "minEngine": "1.0",
+  "scene": "scene.json",
+  "preview": "",
+  "tags": [
+    "ночь",
+    "зима"
+  ]
+}

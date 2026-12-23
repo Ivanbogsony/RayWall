@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(FrostWall VERSION 2.1 LANGUAGES CXX RC)
+project(FrostWall VERSION 2.2 LANGUAGES CXX RC)
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
  message(FATAL_ERROR "Windows x64 required")
 endif()
@@ -29,7 +29,7 @@ if(MINGW)
  target_link_options(FrostWall PRIVATE -municode)
 endif()
 install(TARGETS FrostWall RUNTIME DESTINATION .)
-install(DIRECTORY scenes examples gallery DESTINATION .)
+install(DIRECTORY scenes examples gallery Wallpapers DESTINATION .)
 
 
 

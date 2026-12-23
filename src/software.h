@@ -2,30 +2,22 @@
 // Native PBGRA rasterizer sharing the same triangle stream as the D3D backend.
 struct Surface{
  HWND win;int w,h;vector<UINT> screen;vector<Vertex> batch;BITMAPINFO bmi{};
- vector<float> noiseTable;
+ float noiseTable[65536];
  struct Packet {int start,n,mode;Tex* tex;};
  vector<Vertex> stream;vector<Packet> commands;
-#ifdef _WIN32
  struct Lane{Surface* owner;int index;HANDLE thread,start,done;};
  static constexpr int lanes=4;
  Lane work[lanes-1]{};bool finish=false;
-#else
- static constexpr int lanes=1;
-#endif
  void paintRows(int index){
    size_t budget=0;
    for(auto &r:commands)for(int i=r.start;i<r.start+r.n;i+=3)
       triangle(stream[i],stream[i+1],stream[i+2],r.tex,r.mode,index,budget);
  }
-#ifdef _WIN32
  static DWORD WINAPI worker(LPVOID ctx){
     auto& l=*(Lane*)ctx;
     for(;;){WaitForSingleObject(l.start,INFINITE);if(l.owner->finish)return 0;
       l.owner->paintRows(l.index);SetEvent(l.done);}
  }
-#else
-
-#endif
  void submit(UINT count,Tex*tex,int mode){
     if(stream.size()+count>65536)dispatch();
     commands.push_back({int(stream.size()),int(count),mode,tex});
@@ -33,35 +25,23 @@ struct Surface{
  }
  void dispatch(){
     if(commands.empty())return;
-#ifdef _WIN32
     for(auto&l:work)if(l.thread)SetEvent(l.start);
     paintRows(0);
     for(auto&l:work)if(l.thread)WaitForSingleObject(l.done,INFINITE);else paintRows(l.index);
-#else
-    paintRows(0);
-#endif
     commands.clear();stream.clear();
  }
-#ifdef _WIN32
  ~Surface(){finish=true;for(auto&l:work){
     if(l.thread){SetEvent(l.start);WaitForSingleObject(l.thread,INFINITE);CloseHandle(l.thread);}
     if(l.start)CloseHandle(l.start);if(l.done)CloseHandle(l.done);
  }}
-#else
-
-#endif
  Surface(HWND window,int W,int H):win(window),w(W),h(H),screen(w*h),batch(2048){
- noiseTable.resize(65536); UINT seed=631;for(auto&f:noiseTable){seed=seed*1664525u+1013904223;f=float(seed/4294967296.0);}
+ UINT seed=631;for(auto&f:noiseTable){seed=seed*1664525u+1013904223;f=float(seed/4294967296.0);}
  auto&b=bmi.bmiHeader;b.biSize=sizeof b;b.biPlanes=1;b.biBitCount=32;b.biWidth=w;b.biHeight=-h;
- stream.reserve(win?4096:2048);commands.reserve(32);
-#ifdef _WIN32
+ stream.reserve(8192);commands.reserve(32);
  int idx=0;for(auto&l:work){l.index=++idx;l.owner=this;
    l.start=CreateEvent(nullptr,FALSE,FALSE,nullptr);l.done=CreateEvent(nullptr,FALSE,FALSE,nullptr);
    if(l.start&&l.done)l.thread=CreateThread(nullptr,0,worker,&l,0,nullptr);
  }
-#else
-
-#endif
  }
  static inline int sat(float a){return min(255,max(0,int(a)));}
  static inline unsigned mul(unsigned a,unsigned b){return ((((a&0xff00ff)*b)>>8)&0xff00ff)|((((a>>8&0xff00ff)*b))&0xff00ff00);}
@@ -73,6 +53,17 @@ struct Surface{
  float x=clamp(u*tex->sw-.5f,0.f,tex->sw-1.f),y=clamp(v*tex->sh-.5f,0.f,tex->sh-1.f);
  int X=int(x),Y=int(y),a=int((x-X)*256),b=int((y-Y)*256);
  const UINT*p=tex->pixels.data()+Y*tex->sw+X,*q=p+(Y+1<tex->sh?tex->sw:0);int r=X+1<tex->sw;
+ #if defined(__SSE2__)
+ if(r && q!=p){
+   const auto zero=_mm_setzero_si128();
+   auto row=[&](const UINT* ptr){return _mm_unpacklo_epi8(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(ptr)),zero);};
+   auto left=_mm_unpacklo_epi64(row(p),row(q)),right=_mm_unpackhi_epi64(row(p),row(q));
+   auto both=_mm_srli_epi16(_mm_add_epi16(_mm_slli_epi16(left,8),_mm_mullo_epi16(_mm_sub_epi16(right,left),_mm_set1_epi16(a))),8);
+   auto bottom=_mm_srli_si128(both,8);
+   auto result=_mm_srli_epi16(_mm_add_epi16(_mm_slli_epi16(both,8),_mm_mullo_epi16(_mm_sub_epi16(bottom,both),_mm_set1_epi16(b))),8);
+   return _mm_cvtsi128_si32(_mm_packus_epi16(result,zero));
+ }
+#endif
  return linear(linear(p[0],p[r],a),linear(q[0],q[r],a),b);
  }
  inline float noise(float x,float y){
@@ -112,6 +103,14 @@ struct Surface{
  float px=start+.5f-A.x,py=y-A.y,p=(px*y2-x2*py)/area,q=(x1*py-px*y1)/area;
  auto at=[&](float a,float b,float c){return a+p*(b-a)+q*(c-a);};
  float u=at(a.uv.x,b.uv.x,c.uv.x),v=at(a.uv.y,b.uv.y,c.uv.y),s=at(a.q.x,b.q.x,c.q.x),z=at(a.q.y,b.q.y,c.q.y);
+ if(k==1&&f.a==0&&op==255&&!mode){
+ UINT* row=screen.data()+j*w;
+ for(int i=start;i<stop;i++,u+=du,v+=dv){
+   UINT color=sample(t,u,v);
+   if(color)row[i]=(color>>24)==255?color:color+mul(row[i],256-(color>>24));
+ }
+ continue;
+ }
  for(int i=start;i<stop;i++,u+=du,v+=dv,s+=dr,z+=ds,p+=dx,q+=dy){
  UINT src=base;int alpha=op;
  if(k==1||k==7){
@@ -133,9 +132,13 @@ struct Surface{
  else dst=src+mul(dst,256-(src>>24));
  }
  }}
+ HWND mirror=nullptr;
  void present(){
  dispatch();
-#ifdef _WIN32
+ blit(win);
+ if(mirror)blit(mirror);
+ }
+ void blit(HWND win){
  if(!win)return; // Offline thumbnail renderer.
  HDC dc=GetDC(win);if(!dc)throw runtime_error("Не удалось получить DC");
  RECT bounds{};GetClientRect(win,&bounds);
@@ -147,9 +150,7 @@ struct Surface{
  ReleaseDC(win,dc);
  if(!IsWindow(win))throw runtime_error("Рабочий стол пересоздан");
  if(failed)throw runtime_error("Windows не приняла кадр обоев (GDI)");
-#else
-
-#endif
  }
 };
+
 

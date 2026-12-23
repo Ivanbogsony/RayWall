@@ -5,7 +5,7 @@ inline int movieFrames(const string& id){
 }
 struct Manifest {
   P dir;
-  string id, title, preview;
+  string id, title, preview;bool custom=false;
 };
 Manifest manifest(P path) {
   check(plain(path), "Недоступная папка или ссылка");
@@ -14,8 +14,8 @@ Manifest manifest(P path) {
          preview = str(j, "preview");
   check(str(j, "format") == "FrostWall" && integer(j, "version", 0, 1, 1) == 1,
         "manifest.json: нужен FrostWall 1");
-  check((movieFrames(id) && str(j,"minEngine")=="2.0") || (id=="ascension" && (str(j,"minEngine")=="1.7" || str(j,"minEngine")=="1.8")) || str(j, "minEngine") == "1.0" || (id=="vibe" && str(j,"minEngine")=="1.2") || (id=="planet" && str(j,"minEngine")=="1.5"),
-        "Требуемый движок " + str(j, "minEngine") + ", установлен 2.0 beta");
+  check((id=="tinsel" && str(j,"minEngine")=="2.1") || (movieFrames(id) && str(j,"minEngine")=="2.0") || (id=="ascension" && (str(j,"minEngine")=="1.7" || str(j,"minEngine")=="1.8")) || str(j, "minEngine") == "1.0" || (id=="vibe" && str(j,"minEngine")=="1.2") || (id=="planet" && str(j,"minEngine")=="1.5"),
+        "Требуемый движок " + str(j, "minEngine") + ", установлен 2.2");
   check(safe(id) && !title.empty() && title.size() < 200 &&
             str(j, "scene") == "scene.json" &&
             (preview.empty() || preview == "preview.png"),
@@ -25,7 +25,6 @@ Manifest manifest(P path) {
   check(j.contains("tags") && j["tags"].is_array(), "manifest.json: tags");
   return {path, id, title, preview};
 }
-#ifdef _WIN32
 struct Image {
   ComPtr<IWICBitmapDecoder> decoder;
   ComPtr<IWICBitmapFrameDecode> frame;
@@ -65,8 +64,7 @@ struct Image {
       t.sw=direct?g->W:!backdrop&&w>=900?int(w+1)/2:w;
       t.sh=direct?g->H:!backdrop&&h>=900?int(h+1)/2:h;
       if(!g->output&&!direct){
-        // Keep UVs in atlas coordinates, only reduce storage for the small preview.
-        double ratio=min(1.,480./max(w,h));
+        double ratio=min(1.,520./max(w,h));
         t.sw=max(1,int(round(w*ratio)));t.sh=max(1,int(round(h*ratio)));
       }
       ComPtr<IWICBitmapScaler> scaler;
@@ -112,9 +110,6 @@ struct Image {
          "Текстура");
   }
 };
-#else
-#include "bitmap.h"
-#endif
 enum Kind {
   GROUP,
   IMAGE,
@@ -201,7 +196,9 @@ int indexOf(const vector<string> &v, string s) {
   check(it != v.end(), "Не поддерживается: " + s);
   return int(it - v.begin());
 }
+#include "holiday.h"
 struct Scene {
+  unique_ptr<Holiday> holiday;
   Pt gaze{}, velocity{};
   double gazeClock=0;
   Manifest info;
@@ -398,6 +395,7 @@ struct Scene {
         throw runtime_error("scene.json layers[" + to_string(layers.size()) +
                             "]: " + e.what());
       }
+    if(info.id=="tinsel"){check(textures.count("assets/parts.png") && textures.count("assets/room.png") && layers.front().tex==&textures.at("assets/room.png") && w==1672 && h==941,"Нет слоёв новогодней сцены");holiday=make_unique<Holiday>();}
     if(info.id=="planet")
       check(textures.count("assets/world.png") && textures.count("assets/faces.png") &&
             textures.count("assets/king.png") && textures.count("assets/sony.png"),"Нет текстур планеты");

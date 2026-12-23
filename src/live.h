@@ -98,7 +98,7 @@ struct MiniPlayer {
         last = now();
       }
       double speed = m.id == "planet"                    ? cfg.orbit[5] * .01
-                     : (musical(m.id) || m.id == "vibe") ? 1.
+                     : (musical(m.id) || m.id == "tinsel" || m.id == "vibe") ? 1.
                                                          : cfg.motion * .01;
       time += clamp(t - last, 0., .10) * speed;
       last = t;

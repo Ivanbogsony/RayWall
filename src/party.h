@@ -116,9 +116,9 @@ void party() {
   POINT mouse{};
   bool hover = (planet?cfg.tracking:cfg.interact) && g.output && GetCursorPos(&mouse);
   if (hover && g.output){
-    ScreenToClient(g.output, &mouse);
+    HWND view=g.cursorWindow(mouse);ScreenToClient(view, &mouse);
     RECT r{};
-    if(GetClientRect(g.output,&r) && r.right && r.bottom){
+    if(GetClientRect(view,&r) && r.right && r.bottom){
       mouse.x=MulDiv(mouse.x,g.W,r.right);
       mouse.y=MulDiv(mouse.y,g.H,r.bottom);
     }

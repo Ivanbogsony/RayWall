@@ -29,6 +29,47 @@ constexpr int width = 1120, height = 756;
 float scale = 1;
 int px(int n) { return int(n * scale + .5f); }
 int options = 0, drag = -1;
+int destination=-1;
+int targetScreen(){
+  if(GetSystemMetrics(SM_CMONITORS)<2)return 1;
+  if(destination>=0)return destination;
+  return cfg.dual&&cfg.secondId.empty()?0:1;
+}
+wstring assignments(){
+  auto title=[](const string& id)->wstring{
+    for(const auto& item:library)if(item.id==id)return wide(item.title);
+    return L"—";
+  };
+  if(!cfg.applied)return L"Обои выключены";
+  auto first=title(cfg.id);
+  if(!cfg.dual)return L"1  ·  "+first+L"      2  ·  Выкл.";
+  if(cfg.secondId.empty())return L"Оба монитора  ·  "+first;
+  return L"1  ·  "+first+L"      2  ·  "+title(cfg.secondId);
+}
+void applyTarget(){
+  paused=false;
+  if(GetSystemMetrics(SM_CMONITORS)<2){play(selection);return;}
+  const int dest=targetScreen();
+  const auto saved=cfg;
+  int primary=current();
+  if(dest==0){cfg.dual=true;cfg.secondId.clear();}
+  if(dest==1&&cfg.dual&&cfg.secondId.empty())cfg.secondId=library[primary].id;
+  if(dest==2){cfg.dual=true;cfg.secondId=library[selection].id;}
+  rebuild=true;
+  bool ok=play(dest==2?primary:selection);
+  if(ok&&cfg.dual){
+    ok=mirror&&DesktopHost::valid(shell,mirror)&&
+       (cfg.secondId.empty()||cfg.secondId==cfg.id||secondScene!=nullptr);
+  }
+  if(!ok){
+    cfg=saved;rebuild=true;
+    if(saved.applied)play(primary,false,true);else releaseFrame();
+    save();status=L"Не удалось назначить обои. Проверьте подключение мониторов.";update();return;
+  }
+  status=assignments();update();
+}
+bool candySelected(){return library[selection].id=="tinsel";}
+const wchar_t *holidayNames[]={L"Снег",L"Ветер",L"Гирлянда",L"Мерцание"};
 vector<BYTE> thumb;
 BITMAPINFO bmp{};
 #ifdef _WIN32
@@ -116,15 +157,16 @@ HBITMAP prior = nullptr;
 cairo_surface_t *prior = nullptr;
 #endif
 const wchar_t *categories[] = {L"Все",    L"Нейросети", L"Новый год",
-                               L"Космос", L"Эдиты",     L"Интерактив"};
+                               L"Космос", L"Эдиты",     L"Интерактив",L"Мои"};
 bool matches(const string &id, int n) {
   switch (n) {
+  case 6: return any_of(library.begin(),library.end(),[&](auto& it){return it.id==id&&it.custom;});
   case 5:
     return isSpecial(id);
   case 1:
     return id == "launch" || id == "vibe" || id == "planet";
   case 2:
-    return id == "vibe" || id == "winter";
+    return id == "vibe" || id == "winter" || id == "tinsel";
   case 3:
     return id == "alien" || id == "alienbeat" || id == "planet";
   case 4:
@@ -284,8 +326,9 @@ void drawUI(HDC dc) {
   int first = clamp(pos - 2, 0, max(0, int(list.size()) - 5));
   label(L"❄", 25, 18, 42, 49, blue, 2, DT_CENTER);
   label(L"FrostWall", 75, 19, 152, 48, text, 2);
-  label(L"ЗИМА   /   2.1", 230, 21, 130, 45, blue, 1);
-  btn(80, 485, 24, 201, 38, L"★   Подарки для Кеши");
+  label(L"ЗИМА   /   2.2", 230, 21, 130, 45, blue, 1);
+  btn(97,356,24,142,38,L"Папка обоев");
+  btn(80, 506, 24, 186, 38, L"★  Игра с Лучиком");
   btn(4, 696, 24, 173, 38, L"＋  Добавить фон");
   btn(50, 880, 23, 48, 40, L"", page != 0);
   // Gear glyph drawn in geometry so it does not depend on symbol fonts.
@@ -308,9 +351,14 @@ void drawUI(HDC dc) {
         44, 108, 264, 25, blue, 1);
   writeText(dc, rect(43, 145, 266, 106), wide(item.title), text, 2, DT_LEFT,
             true);
-  writeText(dc, rect(44, 250, 265, 90), description,
+  writeText(dc, rect(44, 250, 265, 85), description,
             item.id == "launch" ? RGB(255, 209, 129) : muted, 0, DT_LEFT, true);
-  label(!window ? L"Обои выключены"
+  if(GetSystemMetrics(SM_CMONITORS)>1){
+   int dest=targetScreen();
+   btn(94,43,340,91,34,L"Экран 1",dest==1);
+   btn(95,139,340,91,34,L"Экран 2",dest==2);
+   btn(96,235,340,73,34,L"Оба",dest==0);
+  }else label(!window ? L"Обои выключены"
         : stopped()
             ? L"На паузе"
             : L"На рабочем столе  ·  " + to_wstring(int(fps + .5)) + L" FPS",
@@ -426,17 +474,21 @@ void drawUI(HDC dc) {
           btn(36, 568, 343, 140, 30, L"Сюжет", cfg.story);
         } else {
           for (int i = 0; i < 6; i++)
-            if (options & (1 << keys[i])) {
+            if ((!candySelected()||i<4)&&(options & (1 << keys[i]))) {
               int y = 101 + i * 38;
-              label(planetSelected() ? wstring(planetNames[i]) : names[i], 357,
+              label(candySelected()?wstring(holidayNames[i]):planetSelected() ? wstring(planetNames[i]) : names[i], 357,
                     y, 120, 26);
-              int v = planetSelected() ? cfg.orbit[i] : *sliders[i];
+              int v = candySelected()?cfg.holiday[i]:planetSelected() ? cfg.orbit[i] : *sliders[i];
               label(to_wstring(v) + L"%", 659, y, 53, 26, muted, 1, DT_RIGHT);
               fill(dc, rect(490, y + 11, 160, 4), button);
               fill(dc, rect(490, y + 11, v * 4 / 5, 4), blue);
               fill(dc, rect(484 + v * 4 / 5, y + 6, 13, 14), blue, 14);
               hits.push_back({rect(482, y, 176, 27), 20 + i});
             }
+          if(candySelected()){
+           btn(43,357,333,209,35,L"Следить за курсором",cfg.candyLook);
+           btn(44,574,333,134,35,L"Сюжет",cfg.antics);
+          }
           if (planetSelected()) {
             btn(40, 357, 333, 209, 35, L"Космический корабль", cfg.pilot);
             btn(41, 574, 333, 134, 35, L"Курсор", cfg.tracking);
@@ -465,9 +517,9 @@ void drawUI(HDC dc) {
     offsetX = offsetY = 0;
   }
   label(L"Коллекция", 41, 547, 175, 40, text, 3);
-  int x = 224;
-  int widths[] = {60, 120, 110, 93, 85, 110};
-  for (int n = 0; n < 6; n++) {
+  int x = 201;
+  int widths[] = {55, 112, 103, 85, 74, 108, 61};
+  for (int n = 0; n < 7; n++) {
     btn(60 + n, x, 552, widths[n], 32, categories[n], tab == n);
     x += widths[n] + 8;
   }
@@ -637,7 +689,8 @@ void key(int k, bool down) {
 void adjust(int x) {
   if (drag < 0)
     return;
-  if (planetSelected()) {
+  if(candySelected()&&drag<4)cfg.holiday[drag]=clamp(int((x/scale-844)*1.25f),0,200);
+  else if (planetSelected()) {
     cfg.orbit[drag] = clamp(int((x / scale - 844) * 1.25f), 0, 200);
   } else if (partySelected() && drag < 5) {
     float u = clamp((x / scale - 844) / 160.f, 0.f, 1.f);
@@ -663,10 +716,11 @@ void clicked(int x, int y) {
     step(id == 70 ? -1 : 1);
     return;
   }
-  if (id >= 60 && id <= 65) {
+  if (id >= 60 && id <= 66) {
     tab = id - 60;
     auto list = filtered();
     if (list.empty()) {
+      if(tab==6) status=L"Скопируйте папку сцены в Wallpapers рядом с FrostWall.exe";
       tab = 0;
       update();
       return;
@@ -674,6 +728,8 @@ void clicked(int x, int y) {
     selectItem(matches(library[selection].id, tab) ? selection : list.front());
     return;
   }
+  if(id>=94&&id<=96){destination=id==96?0:id-93;status=assignments();update();return;}
+  if(id==97){error_code ec;auto dir=home/L"Wallpapers";fs::create_directories(dir,ec);if(ec)error(L"Папка недоступна");else ShellExecuteW(form,L"open",dir.c_str(),nullptr,nullptr,SW_SHOW);return;}
   if (id == 80) {
     switchGame();
     return;
@@ -768,10 +824,9 @@ void clicked(int x, int y) {
   case 36:
     cfg.story = !cfg.story;
     break;
-  case 2:
-    paused = false;
-    play(selection);
-    break;
+  case 43:cfg.candyLook=!cfg.candyLook;break;
+  case 44:cfg.antics=!cfg.antics;break;
+  case 2:applyTarget();return;
 
 #ifdef _WIN32
   case 3:
@@ -881,7 +936,7 @@ void clicked(int x, int y) {
     GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&p,
                          sizeof p);
     wostringstream msg;
-    msg << L"FrostWall 2.1 Winter x64\n"
+    msg << L"FrostWall 2.2 Winter x64\n"
         << (preview ? L"Предпросмотр"
             : DesktopHost::valid(shell, window)
                 ? (shell.raised ? L"Рабочий стол · Progman / Layered"

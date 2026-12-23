@@ -103,7 +103,7 @@ struct CatchGame {
   }
   void draw(HDC dc, auto label, auto btn) {
     constexpr COLORREF gold = RGB(255, 215, 118), red = RGB(248, 79, 107);
-    label(L"Подарки для Кеши", 32, 19, 311, 48, text, 2);
+    label(L"Подарки для Лучика", 32, 19, 311, 48, text, 2);
     label(to_wstring(score) + L"   ×" + to_wstring(min(5, 1 + chain / 5)), 350,
           21, 139, 44, gold, 3, DT_CENTER);
     label(L"Рекорд  " + to_wstring(record), 500, 20, 155, 46, text, 0,

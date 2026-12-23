@@ -236,6 +236,7 @@ struct Painter {
   }
   #include "party.h"
 #include "polar.h"
+  #include "tinsel.h"
   void frame() {
     t = float(fmod(time, 65536));
     if(isSpecial(scene.info.id)){polar();return;}
@@ -245,11 +246,7 @@ struct Painter {
     if(scene.info.id=="vibe" || scene.info.id=="planet"){
       g.begin();
       if(g.cpu) fill(g.cpu->screen.begin(),g.cpu->screen.end(),0xff000000u);
-#ifdef _WIN32
       else {float black[4]={0,0,0,1};g.ctx->ClearRenderTargetView(g.target.Get(),black);}
-#else
-
-#endif
       party();
       g.end();
       return;
@@ -267,6 +264,7 @@ struct Painter {
        if(copied)memcpy(g.cpu->screen.data(),first.tex->pixels.data(),g.cpu->screen.size()*4);
        else fill(g.cpu->screen.begin(),g.cpu->screen.end(),0xff100917u);
     }
+    if(scene.info.id=="tinsel"){ tinsel(m,z,dx,dy,copied);g.end();return; }
     for (auto &n : scene.layers)if(!copied||&n!=&first)draw(n,m,1,false);
     g.end();
   }

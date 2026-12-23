@@ -45,14 +45,26 @@ inline Shell locate() {
   }
   return {};
 }
-inline HWND attach(Shell s, HINSTANCE inst, int w, int h) {
+inline BOOL CALLBACK findSecondary(HMONITOR monitor,HDC,LPRECT,LPARAM data){
+ MONITORINFO info{sizeof(MONITORINFO)};
+ if(GetMonitorInfoW(monitor,&info)&&!(info.dwFlags&MONITORINFOF_PRIMARY)){
+   *reinterpret_cast<RECT*>(data)=info.rcMonitor;return FALSE;
+ }
+ return TRUE;
+}
+inline RECT secondary(){
+ RECT r{};
+ EnumDisplayMonitors(nullptr,nullptr,findSecondary,reinterpret_cast<LPARAM>(&r));
+ return r;
+}
+inline HWND attach(Shell s, HINSTANCE inst, int w, int h,int x=0,int y=0) {
   if (!IsWindow(s.parent) || !IsWindow(s.icons))
     return nullptr;
   auto old =
       SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(s.parent));
   if (!old)
     return nullptr;
-  POINT origin{};
+  POINT origin{x,y};
   BOOL ok = ScreenToClient(s.parent, &origin);
   HWND win =
       ok ? CreateWindowExW(
@@ -100,7 +112,22 @@ inline bool show(const Shell &s, HWND win) {
                       SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW)
          && valid(s, win);
 }
-inline bool appActive(HWND render) {
+inline bool covered(HWND wallpaper){
+ MONITORINFO info{sizeof(MONITORINFO)};
+ if(!GetMonitorInfoW(MonitorFromWindow(wallpaper,MONITOR_DEFAULTTONEAREST),&info))return false;
+ RECT area=info.rcWork;
+ for(HWND h=GetTopWindow(nullptr);h;h=GetWindow(h,GW_HWNDNEXT)){
+   if(!IsWindowVisible(h)||IsIconic(h)||h==GetShellWindow()||(GetWindowLongPtr(h,GWL_EXSTYLE)&WS_EX_TOOLWINDOW))continue;
+   RECT r{}; if(!GetWindowRect(h,&r)||r.left>area.left+3||r.top>area.top+3||r.right<area.right-3||r.bottom<area.bottom-3)continue;
+   wchar_t name[80]{};GetClassNameW(h,name,80);
+   if(!wcscmp(name,L"WorkerW")||!wcscmp(name,L"Progman"))continue;
+   DWORD cloaked=0;DwmGetWindowAttribute(h,DWMWA_CLOAKED,&cloaked,sizeof cloaked);
+   if(!cloaked)return true;
+ }
+ return false;
+}
+inline bool appActive(HWND render,HWND mirror=nullptr) {
+  if(mirror)return covered(render)&&covered(mirror);
   HWND w = GetForegroundWindow();
   if (!w || w == render || w == GetShellWindow() || IsIconic(w) ||
       !IsWindowVisible(w))

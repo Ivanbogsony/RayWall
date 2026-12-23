@@ -1,6 +1,8 @@
 #pragma once
-#ifdef _WIN32
 #include <windows.h>
+#ifdef __SSE2__
+#include <emmintrin.h>
+#endif
 #include "json.hpp"
 #include "shader.h"
 #include <algorithm>
@@ -21,9 +23,6 @@
 #include <wrl/client.h>
 #include <wtsapi32.h>
 using Microsoft::WRL::ComPtr;
-#else
-#include "unix.h"
-#endif
 namespace fs = std::filesystem;
 using J = nlohmann::json;
 using namespace std;
@@ -32,7 +31,6 @@ using Clock = chrono::steady_clock;
 double now() {
   return chrono::duration<double>(Clock::now().time_since_epoch()).count();
 }
-#ifdef _WIN32
 wstring wide(string s) {
   int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(),
                               int(s.size()), nullptr, 0);
@@ -42,14 +40,10 @@ wstring wide(string s) {
                         a.data(), n);
   return a;
 }
-#else
-
-#endif
 void check(bool a, string s) {
   if (!a)
     throw runtime_error(s);
 }
-#ifdef _WIN32
 void hr(HRESULT r, const char *s) {
   if (FAILED(r)) {
     char b[32];
@@ -57,9 +51,6 @@ void hr(HRESULT r, const char *s) {
     throw runtime_error(string(s) + b);
   }
 }
-#else
-
-#endif
 P home, root;
 struct Settings {
   int quality = 1, cap = 30, snow = 100, wind = 100, light = 100, flicker = 100,
@@ -68,22 +59,20 @@ struct Settings {
   int tileSize=100, drift=100, spin=100, neon=100, flakes=65, models=1023;
   bool collide=true, interact=true, festive=true, fireworks=true, countdown=true, story=true;
   array<int,6> orbit={100,100,100,100,100,100};
+  array<int,4> holiday={100,100,100,100};
+  bool candyLook=true, antics=true,dual=true;
   bool pilot=true, tracking=true, beatSound=false, movieSound=false;
-  string id = "planet";
+  string id = "planet", secondId;
   NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(Settings, quality, cap, snow,
                                               wind, light, flicker, warm,
                                               activity, motion, automatic,
                                               minimized, dance, applied, id,hardware,
                                               tileSize, drift, spin, neon, flakes, models,
-                                              collide, interact, festive, fireworks, countdown, story,orbit,pilot,tracking,beatSound,movieSound,ultra)
+                                              collide, interact, festive, fireworks, countdown, story,orbit,pilot,tracking,beatSound,movieSound,ultra,holiday,candyLook,antics,dual,secondId)
 } cfg;
 bool plain(P f) {
-#ifdef _WIN32
   auto a = GetFileAttributesW(f.c_str());
   return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_REPARSE_POINT);
-#else
-  return !fs::is_symlink(f);
-#endif
 }
 J readJ(P p, size_t limit = 524288) {
   check(plain(p) && fs::is_regular_file(p) && fs::file_size(p) <= limit,
@@ -163,11 +152,7 @@ Mat T(float x, float y) { return {1, 0, 0, 1, x, y}; }
 Mat Z(float a, float b) { return {a, 0, 0, b}; }
 Mat R(float a) { return {cosf(a), sinf(a), -sinf(a), cosf(a)}; }
 struct Tex {
-#ifdef _WIN32
   ComPtr<ID3D11ShaderResourceView> view;
-#else
-
-#endif
   UINT w, h;
   int sw=0,sh=0;
   vector<UINT> pixels;
@@ -177,9 +162,28 @@ struct Vertex {
   C col, fx;
 };
 #include "software.h"
-#ifdef _WIN32
 struct GPU {
   HWND output;
+  HWND mirror=nullptr;
+  ComPtr<IDXGISwapChain> mirrorSwap;
+  ComPtr<ID3D11Texture2D> original,copyTarget;
+  HWND cursorWindow(POINT pt)const{
+    RECT rect{};
+    return mirror&&GetWindowRect(mirror,&rect)&&PtInRect(&rect,pt)?mirror:output;
+  }
+  void setMirror(HWND win){
+    if(cpu){cpu->mirror=mirror=win;return;}
+    DXGI_SWAP_CHAIN_DESC desc{};
+    hr(swap->GetDesc(&desc),"DXGI desc");
+    desc.OutputWindow=win;
+    ComPtr<IDXGIFactory> factory;
+    hr(swap->GetParent(IID_PPV_ARGS(&factory)),"DXGI factory");
+    ComPtr<IDXGISwapChain> chain;
+    hr(factory->CreateSwapChain(dev.Get(),&desc,&chain),"DXGI secondary");
+    hr(chain->GetBuffer(0,IID_PPV_ARGS(&copyTarget)),"DXGI secondary buffer");
+    hr(swap->GetBuffer(0,IID_PPV_ARGS(&original)),"DXGI primary buffer");
+    mirrorSwap=chain;mirror=win;
+  }
   unique_ptr<Surface> cpu;
   ComPtr<ID3D11Device> dev;
   ComPtr<ID3D11DeviceContext> ctx;
@@ -200,7 +204,7 @@ struct GPU {
   Tex *tex = nullptr;
   int mode = 0;
   GPU(HWND win, int w, int h, int nativeMovie=0) : output(win), W(w), H(h) {
-    if(!win || !cfg.hardware){
+    if(!win||!cfg.hardware){
       double budget=nativeMovie ? (nativeMovie==1004?1920.*1080:1280.*720) : 960.*540;
       if(win && double(w)*h > budget){
         double scale=sqrt(budget/(double(w)*h));
@@ -330,23 +334,13 @@ struct GPU {
     if(cpu){cpu->present();return;}
     ID3D11ShaderResourceView *v = nullptr;
     ctx->PSSetShaderResources(0, 1, &v);
+    if(mirrorSwap){
+      ctx->OMSetRenderTargets(0,nullptr,nullptr);
+      ctx->CopyResource(copyTarget.Get(),original.Get());
+      hr(mirrorSwap->Present(0,0),"Secondary Present");
+    }
     hr(swap->Present(0, 0), "Present");
   }
 };
 
 
-#else
-struct GPU{
- HWND output;int W,H;
- unique_ptr<Surface> cpu;
- UINT count=0;Tex* tex=nullptr;int mode=0;
- GPU(HWND win,int w,int h):output(win),W(w),H(h),cpu(make_unique<Surface>(win,w,h)){}
- void begin(){}
- void flush(){if(count)cpu->submit(count,tex,mode);count=0;}
- Vertex* get(Tex* t,int blend,UINT n=6){
-   if(count&&(t!=tex||blend!=mode||count+n>2048))flush();
-   tex=t;mode=blend;auto v=cpu->batch.data()+count;count+=n;return v;
- }
- void end(){flush();cpu->present();}
-};
-#endif
