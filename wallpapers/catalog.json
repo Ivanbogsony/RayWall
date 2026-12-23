@@ -1,0 +1,146 @@
+[
+ {
+  "id": "planet",
+  "title": "Планета попугаев",
+  "desc": "Золотая орбита Бога Сони",
+  "size": 6103421,
+  "parts": 1,
+  "hash": "9605a9d10eaef387e027b1341430de3ee94297b0d586974ae45b6801287738c6",
+  "group": 0
+ },
+ {
+  "id": "winter",
+  "title": "Новогодняя ночь с твоим попугаем",
+  "desc": "Зимний вечер у камина",
+  "size": 8954876,
+  "parts": 1,
+  "hash": "e579971a6441d99504754a032771ac764c38362483be3c3fa6dc1115d726e2c0",
+  "group": 0
+ },
+ {
+  "id": "tinsel",
+  "title": "Попугай украл Новый год",
+  "desc": "Лучик наряжает ёлку, прячет конфеты и засыпает на ветке. В полночь за окном вспыхивает салют.",
+  "size": 5564650,
+  "parts": 1,
+  "hash": "9ddc0e56b550e13d8bca8d973cee6b8b73917e652f58bbdf1617157064f73dee",
+  "group": 0
+ },
+ {
+  "id": "vibe",
+  "title": "AI Christmas · Neural Party",
+  "desc": "Десять светящихся плашек на чёрном фоне",
+  "size": 1605653,
+  "parts": 1,
+  "hash": "b99fbe47eabba428218f3dce56472f306ecd942b039add32a628404c02263f1e",
+  "group": 0
+ },
+ {
+  "id": "ascension",
+  "title": "Mogging Ascension",
+  "desc": "Семь ударов и король попугаев",
+  "size": 112545295,
+  "parts": 6,
+  "hash": "069b24ccae6bb1ca74e76c6c328939fd3be859cb656aa64b2e7c870080cebe53",
+  "group": 0
+ },
+ {
+  "id": "luchik",
+  "title": "Лучик · Пожиратель миров",
+  "desc": "Одна семечка — и целая вселенная. В ролике есть яркие вспышки.",
+  "size": 115705507,
+  "parts": 6,
+  "hash": "2659ee0aecc52e9dd7a223cc4a92580d170e2ff0a3fd3aa278a01770fbd8a765",
+  "group": 0
+ },
+ {
+  "id": "solar",
+  "title": "Лучик · Золотая корона",
+  "desc": "Приз рулетки. Золотые искры и мерцание звёзд.",
+  "size": 5129466,
+  "parts": 1,
+  "hash": "2c00dda040e3674335c6fb5ead5db0323972884224e694892b462986f4eb5c68",
+  "group": 0
+ },
+ {
+  "id": "alien",
+  "title": "Alien • На орбите",
+  "desc": "Космический эдит",
+  "size": 4641039,
+  "parts": 1,
+  "hash": "1f52088f52d90e84f7083164d8b94e7a15a21a50b9d31243be4c773006433320",
+  "group": 1
+ },
+ {
+  "id": "alienbeat",
+  "title": "Alien • В ритме",
+  "desc": "Космический эдит",
+  "size": 5833253,
+  "parts": 1,
+  "hash": "1fec68f78be82d0364d9f1dafaa36f0e4b9cb0b7233cdffb8e2c2b5a9ff6d603",
+  "group": 1
+ },
+ {
+  "id": "plume_tint",
+  "title": "Плюм за рулём · Тонировка",
+  "desc": "Белый УАЗ Патриот мчит по снегу по горной дороге. За рулём — волнистый попугай в красном колпаке.",
+  "size": 5301440,
+  "parts": 1,
+  "hash": "dd71db8c8757c6963ffc34e7f3897b295ded2e2bb6fe5164d9c99936d8e6ae09",
+  "group": 1
+ },
+ {
+  "id": "xperia_moon",
+  "title": "Xperia • Лунное озеро",
+  "desc": "Sony Xperia и шесть друзей над ночным озером. Цикл 24 секунды.",
+  "size": 3450956,
+  "parts": 1,
+  "hash": "0ab353ab4eaaf3b02a705aeef2b5f6a506e39fec52c5a14d088406aa4cd2ab9b",
+  "group": 1
+ },
+ {
+  "id": "chess",
+  "title": "BOGSONY Chess",
+  "desc": "1280 × 720 · 30 / 60 FPS",
+  "size": 27142245,
+  "parts": 2,
+  "hash": "ccd52212f14d8de982de48632e5e1f3069fa480e479249050ab5cd0323eb73ec",
+  "group": 1
+ },
+ {
+  "id": "prism",
+  "title": "BOGSONY Prism",
+  "desc": "1280 × 720 · 30 / 60 FPS",
+  "size": 18827589,
+  "parts": 1,
+  "hash": "86a6df62bf0ac0540ab18476b07d84a153dd23191f549917609c83d3e09cf15e",
+  "group": 1
+ },
+ {
+  "id": "iris_storm_ascii",
+  "title": "Iris Storm • ASCII",
+  "desc": "Радужка следует за курсором. Вспышки молний и моргание.",
+  "size": 5291332,
+  "parts": 1,
+  "hash": "4357063fd9733c3a2ee953eae92ced060844d20b1086611529086d2e2abb23be",
+  "group": 2
+ },
+ {
+  "id": "cava",
+  "title": "CAVA · Полярный звук",
+  "desc": "Спектр звука системы. В предпросмотре показан деморежим.",
+  "size": 61226,
+  "parts": 1,
+  "hash": "6edf06d7ed238ba864f19e35dd677164fd1bb25e482f203b9b719cf8fd2a0e54",
+  "group": 2
+ },
+ {
+  "id": "launch",
+  "title": "AI Dock · BETA",
+  "desc": "Двойной щелчок по значку открывает приложение. Бета-версия может работать нестабильно.",
+  "size": 1392808,
+  "parts": 1,
+  "hash": "44fdeb4ff38f7a4391b8c39de1160550ed1f696311347bb2f08a220890a949ac",
+  "group": 2
+ }
+]
