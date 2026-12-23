@@ -100,7 +100,7 @@ inline bool show(const Shell &s, HWND win) {
                       SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW)
          && valid(s, win);
 }
-inline bool fullscreen(HWND render) {
+inline bool appActive(HWND render) {
   HWND w = GetForegroundWindow();
   if (!w || w == render || w == GetShellWindow() || IsIconic(w) ||
       !IsWindowVisible(w))
@@ -114,11 +114,6 @@ inline bool fullscreen(HWND render) {
   if (!wcscmp(name, L"Progman") || !wcscmp(name, L"WorkerW") ||
       !wcscmp(name, L"Shell_TrayWnd"))
     return false;
-  MONITORINFO mi{sizeof(MONITORINFO)};
-  auto mainScreen = MonitorFromPoint(POINT{0,0}, MONITOR_DEFAULTTOPRIMARY);
-  RECT r{};
-  if(!GetMonitorInfo(mainScreen,&mi) || !GetWindowRect(w,&r)) return false;
-  RECT a=mi.rcWork;
-  return r.left<=a.left && r.top<=a.top && r.right>=a.right && r.bottom>=a.bottom;
+  return wcscmp(name,L"Shell_SecondaryTrayWnd") != 0;
 }
 } // namespace DesktopHost

@@ -188,7 +188,7 @@ bool play(int index, bool asPreview = false, bool recovering = false) {
   bool rendering = false;
   try {
     if (!window || !IsWindow(window) || asPreview != preview || rebuild ||
-        (gpu && gpu->cpu && bool(movie)!=(bool(movieFrames(m.id)))) ||
+        (gpu && gpu->cpu && (movie?movie->count:0)!=movieFrames(m.id)) ||
         (!asPreview && !DesktopHost::valid(shell, window))) {
       releaseFrame();
       rebuild = false;
@@ -219,7 +219,7 @@ bool play(int index, bool asPreview = false, bool recovering = false) {
       preview = asPreview;
       diagnostic();
       rendering = true;
-      gpu = make_unique<GPU>(window, w, h, bool(movieFrames(m.id)));
+      gpu = make_unique<GPU>(window, w, h, movieFrames(m.id));
       diagnostic();
       logText(L"GPU " + gpu->adapter);
     }
@@ -241,6 +241,7 @@ bool play(int index, bool asPreview = false, bool recovering = false) {
                            : L"Desktop OK: classic WorkerW");
     }
     rendering = true;
+    full=!bench && !preview && cfg.automatic && DesktopHost::appActive(window);
     frame(true);
     rendering = false;
     if(bench&&!preview){
@@ -552,7 +553,7 @@ void run() {
   HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, 2, TIMER_ALL_ACCESS);
   if (!timer)
     timer = CreateWaitableTimer(nullptr, FALSE, nullptr);
-  double checkTime = 0;
+  double checkTime = 0, idleStart=0, focusTime=0;
   last = lastStats = now();
   while (!quit) {
     MSG msg;
@@ -565,11 +566,15 @@ void run() {
     if (quit)
       break;
     auto tm = now();
-    if (tm >= checkTime) {
-      checkTime = tm + .45;
+    if (tm >= focusTime) {
+      focusTime = tm + (window && cfg.automatic && !preview ? .12 : .45);
       bool wasCovered=full;
-      full = !bench && !preview && cfg.automatic && DesktopHost::fullscreen(window);
+      full = !bench && !preview && cfg.automatic && window && DesktopHost::appActive(window);
+      if(wasCovered!=full) update();
       if(wasCovered && !full){last=tm;nextFrame=tm;dirty=true;}
+    }
+    if(tm>=checkTime){
+      checkTime=tm+.45;
       if (!registered)
         installTray();
       if (window && !preview && !DesktopHost::valid(shell, window))
@@ -607,8 +612,12 @@ void run() {
         lastRetry = now();
       }
     }
+    if (!stopped()) idleStart=0;
     if (stopped()) {
       beat.stop();
+
+      if(!idleStart) idleStart=tm;
+      if(tm-idleStart>8 && beat.buffer) beat.close();
       last = now();
       nextFrame = last;
     }
@@ -620,7 +629,7 @@ void run() {
       diagnostic();
       update();
     }
-    double wait = min(checkTime, lastStats + 1);
+    double wait = min({focusTime,checkTime, lastStats + 1});
     if (window && scene && !stopped())
       wait = min(wait, nextFrame);
     double delay = clamp(wait - now(), .0004, .9);

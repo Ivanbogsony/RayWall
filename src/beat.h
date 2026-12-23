@@ -28,8 +28,8 @@ struct BeatPlayer {
   }
   bool load(HWND owner, const P& dir) {
     if (!available(dir,bytes)) return false;
-    vector<char> data(bytes);
-    if (!ifstream(dir/"assets"/"beat.pcm",ios::binary).read(data.data(),bytes)) return false;
+    ifstream input(dir/"assets"/"beat.pcm",ios::binary);
+    if (!input) return false;
     if (FAILED(DirectSoundCreate(nullptr,device.GetAddressOf(),nullptr)) ||
         FAILED(device->SetCooperativeLevel(owner,DSSCL_NORMAL))) return false;
     WAVEFORMATEX fmt{WAVE_FORMAT_PCM,2,48000,192000,4,16,0};
@@ -42,8 +42,8 @@ struct BeatPlayer {
     void *p=nullptr;
     DWORD size=0;
     if (FAILED(buffer->Lock(0,bytes,&p,&size,nullptr,nullptr,0))) return false;
-    if (size==bytes) memcpy(p,data.data(),bytes);
-    return SUCCEEDED(buffer->Unlock(p,size,nullptr,0)) && size==bytes &&
+    bool ok=size==bytes && input.read(static_cast<char*>(p),bytes);
+    return SUCCEEDED(buffer->Unlock(p,size,nullptr,0)) && ok &&
            SUCCEEDED(buffer->SetVolume(-800));
   }
   bool sync(HWND owner,const P& dir,double& animation,int ticks=412) {

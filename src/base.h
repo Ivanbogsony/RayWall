@@ -52,7 +52,7 @@ P home, root;
 struct Settings {
   int quality = 1, cap = 30, snow = 100, wind = 100, light = 100, flicker = 100,
       warm = 100, activity = 1, motion = 100;
-  bool automatic = true, minimized = false, dance = true, applied = false, hardware=true;
+  bool ultra = false, automatic = true, minimized = false, dance = true, applied = false, hardware=true;
   int tileSize=100, drift=100, spin=100, neon=100, flakes=65, models=1023;
   bool collide=true, interact=true, festive=true, fireworks=true, countdown=true, story=true;
   array<int,6> orbit={100,100,100,100,100,100};
@@ -63,7 +63,7 @@ struct Settings {
                                               activity, motion, automatic,
                                               minimized, dance, applied, id,hardware,
                                               tileSize, drift, spin, neon, flakes, models,
-                                              collide, interact, festive, fireworks, countdown, story,orbit,pilot,tracking,beatSound,movieSound)
+                                              collide, interact, festive, fireworks, countdown, story,orbit,pilot,tracking,beatSound,movieSound,ultra)
 } cfg;
 bool plain(P f) {
   auto a = GetFileAttributesW(f.c_str());
@@ -178,14 +178,20 @@ struct GPU {
   Vertex *buf = nullptr;
   Tex *tex = nullptr;
   int mode = 0;
-  GPU(HWND win, int w, int h, bool nativeMovie=false) : output(win), W(w), H(h) {
+  GPU(HWND win, int w, int h, int nativeMovie=0) : output(win), W(w), H(h) {
     if(!cfg.hardware){
-      if(win && !nativeMovie && double(w)*h > 960.*540){
-        double scale=sqrt(960.*540/(double(w)*h));
+      double budget=nativeMovie ? (nativeMovie==1004?1920.*1080:1280.*720) : 960.*540;
+      if(win && double(w)*h > budget){
+        double scale=sqrt(budget/(double(w)*h));
         W=max(1,int(round(w*scale))); H=max(1,int(round(h*scale)));
       }
       adapter=L"CPU · "+to_wstring(W)+L"×"+to_wstring(H)+L" · 15 FPS";
       cpu=make_unique<Surface>(win,W,H);return;
+    }
+    // A windowed DXGI discard chain scales the render surface to the client.
+    if(cfg.ultra && win && !(GetWindowLongPtr(win,GWL_STYLE)&WS_CAPTION)){
+      double factor=min(3840./w,2160./h);
+      if(factor>1){W=w=int(round(w*factor)); H=h=int(round(h*factor));}
     }
     DXGI_SWAP_CHAIN_DESC sd = {};
     sd.BufferDesc.Width = w;

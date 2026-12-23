@@ -86,24 +86,20 @@ struct Image {
       d.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
       d.SampleDesc.Count = 1;
       d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-      d.Usage=D3D11_USAGE_DYNAMIC;
-      d.CPUAccessFlags=D3D11_CPU_ACCESS_WRITE;
+      d.Usage=D3D11_USAGE_DEFAULT;
       hr(g->dev->CreateTexture2D(&d, nullptr, &texture), "Текстура");
     }
-    if(g){
-      D3D11_MAPPED_SUBRESOURCE m{};
-      hr(g->ctx->Map(texture.Get(),0,D3D11_MAP_WRITE_DISCARD,0,&m),"Запись текстуры");
-      HRESULT rc=convert->CopyPixels(nullptr,m.RowPitch,m.RowPitch*h,(BYTE*)m.pData);
-      g->ctx->Unmap(texture.Get(),0);
-      hr(rc,"Чтение пикселей");
-    }else{
+    // Static images require no persistent CPU write access.
     vector<BYTE> pixels(w * 4 * 64);
     for (UINT y = 0; y < h; y += 64) {
       UINT rows = min(64u, h - y);
       WICRect r = {0, int(y), int(w), int(rows)};
       hr(convert->CopyPixels(&r, 4 * w, UINT(pixels.size()), pixels.data()),
          "Чтение пикселей");
-    }
+      if(g){
+        D3D11_BOX area{0,y,0,w,y+rows,1};
+        g->ctx->UpdateSubresource(texture.Get(),0,&area,pixels.data(),4*w,0);
+      }
     }
     if (g)
       hr(g->dev->CreateShaderResourceView(texture.Get(), nullptr, &t.view),

@@ -31,7 +31,7 @@ struct Movie {
     check((a==1920 && (b==1080||b==1088)) ||
           (a==1536 && b==864) || (a==1280 && b==720), "Размер видео");
     w=int(a); h=min(1080,int(b));
-    pixels.resize(w * h * 3 / 2);
+    if(g.cpu) pixels.resize(w * h * 3 / 2);
     video.w = w;
     video.h = h;
     if (!g.cpu) {
@@ -46,7 +46,7 @@ struct Movie {
          "NV12 view");
     }
   }
-  void next(bool copy) {
+  void next(bool copy, GPU &g) {
     ComPtr<IMFSample> sample;
     for (int k = 0; k < 8 && !sample; k++) {
       DWORD flags = 0;
@@ -63,6 +63,20 @@ struct Movie {
     ComPtr<IMFMediaBuffer> buf;
     hr(sample->ConvertToContiguousBuffer(&buf), "MF buffer");
     ComPtr<IMF2DBuffer> plane;
+    // Send packed NV12 directly to D3D. Padded output keeps the stride-aware path.
+    if(!g.cpu){
+      DWORD size=0;
+      if(SUCCEEDED(buf->GetCurrentLength(&size)) && size==DWORD(w*h*3/2)){
+        BYTE* data=nullptr;
+        if(SUCCEEDED(buf->Lock(&data,nullptr,&size))){
+          bool packed=size==DWORD(w*h*3/2);
+          if(packed)g.ctx->UpdateSubresource(texture.Get(),0,nullptr,data,w,0);
+          buf->Unlock();
+          if(packed)return;
+        }
+      }
+      pixels.resize(w*h*3/2);
+    }
     if (SUCCEEDED(buf.As(&plane))) {
       DWORD len=0;
       hr(plane->GetContiguousLength(&len),"NV12 size");
@@ -87,6 +101,7 @@ struct Movie {
       buf->Unlock();
       check(len == pixels.size(), "NV12 stride");
     }
+    if(!g.cpu)g.ctx->UpdateSubresource(texture.Get(),0,nullptr,pixels.data(),w,0);
   }
   void draw(Painter &painter) {
     GPU &g = painter.g;
@@ -98,9 +113,9 @@ struct Movie {
       hr(reader->SetCurrentPosition(GUID_NULL, zero), "Loop");
       index = -1;
     }
-    bool changed = index != target;
+
     while (index < target)
-      next(index + 1 == target);
+      next(index + 1 == target,g);
     float scale = max(float(g.H)/h,float(g.W)/w), width = w*scale, left = (g.W-width)/2, top=(g.H-h*scale)/2;
     if (g.cpu) {
       vector<int> xs(g.W);
@@ -124,8 +139,7 @@ struct Movie {
       g.cpu->present();
       return;
     }
-    if (changed)
-      g.ctx->UpdateSubresource(texture.Get(), 0, nullptr, pixels.data(), w, 0);
+
     g.begin();
     painter.quad(T(-1, 1) * Z(2.f / g.W, -2.f / g.H), float(g.W), float(g.H),
                  {1, 1, 1, 1}, {8, float(w), float(h), (g.W/width<1.f ? g.W/width : -g.H/(scale*h))}, &video, 0,

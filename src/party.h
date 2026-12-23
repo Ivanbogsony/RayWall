@@ -118,7 +118,7 @@ void party() {
   if (hover && g.output){
     ScreenToClient(g.output, &mouse);
     RECT r{};
-    if(g.cpu && GetClientRect(g.output,&r) && r.right && r.bottom){
+    if(GetClientRect(g.output,&r) && r.right && r.bottom){
       mouse.x=MulDiv(mouse.x,g.W,r.right);
       mouse.y=MulDiv(mouse.y,g.H,r.bottom);
     }

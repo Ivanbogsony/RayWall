@@ -19,13 +19,15 @@ void setRun() {
     error(L"Windows отклонила изменение автозапуска");
 }
 namespace UI {
-constexpr int width = 746, height = 544;
+constexpr int width = 1120, height = 756;
 float scale = 1;
 int px(int n) { return int(n * scale + .5f); }
 int options = 0, drag = -1;
 vector<BYTE> thumb;
 BITMAPINFO bmp{};
-HFONT fonts[3];
+HFONT fonts[4];
+wstring description;
+int offsetX=0,offsetY=0;
 int *sliders[] = {&cfg.snow,    &cfg.wind, &cfg.light,
                   &cfg.flicker, &cfg.warm, &cfg.motion};
 wstring names[] = {L"Снег",     L"Ветер",       L"Огни гирлянд",
@@ -57,9 +59,11 @@ void refresh() {
   vector<BYTE>().swap(thumb);
   options = 0;
   auto &m = library.at(selection);
+  description.clear();
+  try{description=wide(str(readJ(m.dir/"manifest.json",32768),"description"));}catch(...){}
   try {
     auto j = readJ(m.dir / "scene.json");
-    for (auto &v : j.at("parameters"))
+    if(j.contains("parameters"))for (auto &v : j.at("parameters"))
       options |= 1 << indexOf(controls, v.get<string>());
     if (m.preview.empty())
       return;
@@ -78,10 +82,82 @@ void refresh() {
     thumb.clear();
   }
 }
-constexpr COLORREF bg = RGB(14, 21, 34), panel = RGB(23, 34, 52),
-                   button = RGB(38, 54, 76), text = RGB(231, 241, 255),
-                   muted = RGB(166, 187, 214), blue = RGB(122, 203, 255);
+int tab=0, page=0, hover=0;
+double started=0;
+HBITMAP prior=nullptr;
+const wchar_t *categories[]={L"Все",L"Нейросети",L"Новый год",L"Космос",L"Эдиты"};
+bool matches(const string& id,int n){
+  switch(n){
+    case 1:return id=="vibe"||id=="planet";
+    case 2:return id=="vibe"||id=="winter";
+    case 3:return id=="alien"||id=="alienbeat"||id=="planet";
+    case 4:return movieFrames(id)!=0;
+    default:return true;
+  }
+}
+vector<int> filtered(){
+  vector<int> out;
+  for(int i=0;i<int(library.size());++i) if(matches(library[i].id,tab))out.push_back(i);
+  return out;
+}
+void finish(){
+  if(prior) DeleteObject(prior);
+  prior=nullptr;
+  if(form)KillTimer(form,71);
+}
+void transition(){
+  finish();
+  BOOL animate=TRUE;
+  SystemParametersInfo(SPI_GETCLIENTAREAANIMATION,0,&animate,0);
+  if(!form||!animate||IsIconic(form))return;
+  HDC src=GetDC(form), tmp=CreateCompatibleDC(src);
+  prior=CreateCompatibleBitmap(src,px(width),px(height));
+  if(prior){
+    auto old=SelectObject(tmp,prior);
+    BitBlt(tmp,0,0,px(width),px(height),src,0,0,SRCCOPY);
+    SelectObject(tmp,old);
+  }
+  DeleteDC(tmp);ReleaseDC(form,src);
+  started=now();
+  if(prior&&!SetTimer(form,71,15,nullptr))finish();
+}
+struct Card{
+  BITMAPINFO info{};
+  vector<BYTE> data;
+  void load(const Manifest& item){
+    if(item.preview.empty())return;
+    try{
+      int count=0;
+      Image im(item.dir/"preview.png",640,count);
+      ComPtr<IWICImagingFactory> factory;
+      ComPtr<IWICBitmapScaler> scaler;
+      hr(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory)),"WIC");
+      hr(factory->CreateBitmapScaler(&scaler),"WIC");
+      hr(scaler->Initialize(im.convert.Get(),256,144,WICBitmapInterpolationModeFant),"Scale");
+      auto& b=info.bmiHeader;
+      b.biSize=sizeof b;b.biPlanes=1;b.biBitCount=32;b.biWidth=256;b.biHeight=-144;
+      data.resize(256*144*4);
+      hr(scaler->CopyPixels(nullptr,1024,UINT(data.size()),data.data()),"Card");
+    }catch(...){data.clear();}
+  }
+};
+map<int,Card> cards;
+void selectItem(int i){
+  if(i<0||i>=int(library.size()))return;
+  transition();selection=i;refresh();started=now();hover=0;update();
+}
+void step(int amount){
+  auto list=filtered();
+  int n=int(list.size());
+  if(!n)return;
+  int i=int(find(list.begin(),list.end(),selection)-list.begin());
+  selectItem(list[(i+amount+n)%n]);
+}
+constexpr COLORREF bg = RGB(11, 14, 19), panel = RGB(22, 27, 36),
+                   button = RGB(34, 43, 56), text = RGB(231, 241, 255),
+                   muted = RGB(166, 187, 214), blue = RGB(101, 227, 246);
 RECT rect(int x, int y, int w, int h) {
+  x+=offsetX; y+=offsetY;
   return {px(x), px(y), px(x + w), px(y + h)};
 }
 void fill(HDC dc, RECT r, COLORREF col, int round = 0) {
@@ -112,33 +188,66 @@ void paint(HDC real) {
   auto btn = [&](int id, int x, int y, int w, int h, wstring s,
                  bool active = false) {
     auto r = rect(x, y, w, h);
-    fill(dc, r, active ? blue : button, 12);
+    fill(dc, r, active ? blue : hover==id?RGB(48,66,82):button, 12);
     label(s, x + 4, y, w - 8, h, active ? bg : text, 0, DT_CENTER);
     hits.push_back({r, id});
   };
-  label(L"FrostWall", 24, 10, 218, 42, text, 2);
-  label(L"2.0 beta", 166, 14, 135, 32, blue, 1);
-  label(L"БИБЛИОТЕКА", 26, 55, 180, 25, blue, 1);
-  fill(dc, rect(22, 86, 299, 168), panel, 12);
-  if (!thumb.empty()) {
-    SetStretchBltMode(dc, HALFTONE);
-    StretchDIBits(dc, px(22), px(86), px(299), px(168), 0, 0,
-                  bmp.bmiHeader.biWidth, -bmp.bmiHeader.biHeight, thumb.data(),
-                  &bmp, DIB_RGB_COLORS, SRCCOPY);
-  } else
-    label(L"Без миниатюры", 24, 145, 294, 39, muted, 0, DT_CENTER);
-  btn(1, 22, 263, 299, 36, wide(library[selection].title) + L"   ▾");
-  btn(2, 22, 308, 148, 37, L"Применить", true);
-  btn(3, 177, 308, 144, 37, L"Просмотр");
-  btn(4, 22, 354, 190, 34, L"+  Добавить фон");
-  btn(5, 219, 354, 102, 34, L"Папка");
-  btn(6, 22, 400, 109, 32, paused ? L"Продолжить" : L"Пауза", paused);
-  btn(17, 138, 400, 101, 32, L"Отключить");
-  btn(7, 246, 400, 75, 32, L"В трей");
-  label(partySelected() ? L"3D-ПЛАШКИ" : L"СЦЕНА", 357, 55, 140, 25, blue, 1);
-  btn(16, 499, 47, 225, 31,
-      cfg.hardware ? L"Графика · Direct3D 11" : L"Графика · CPU");
-  fill(dc, rect(342, 86, 382, 346), panel, 14);
+  auto &item=library[selection];
+  auto list=filtered();
+  int pos=int(find(list.begin(),list.end(),selection)-list.begin());
+  int first=clamp(pos-2,0,max(0,int(list.size())-5));
+  auto number=[](int n){return (n<10?L"0":L"")+to_wstring(n);};
+  fill(dc,rect(24,18,40,40),RGB(19,54,64),18);
+  label(L"❄",24,17,40,40,blue,2,DT_CENTER);
+  label(L"FrostWall",76,14,145,46,text,2);
+  label(L"2.0   BETA",221,20,105,35,blue,1);
+  label(!window?L"Обои выключены":stopped()?(full&&!paused?L"Автопауза":L"На паузе"):preview?L"Предпросмотр":to_wstring(int(fps+.5))+L" FPS",386,20,263,36,muted,0,DT_RIGHT);
+  btn(4,674,19,166,38,L"＋  Добавить фон");
+  btn(51,850,19,145,38,L"Настройки",page==2);
+  btn(7,1005,19,91,38,L"В трей");
+  auto picture=[&](RECT r,BITMAPINFO &info,vector<BYTE>& data){
+    if(data.empty()){fill(dc,r,panel,12);return;}
+    SetStretchBltMode(dc,HALFTONE);
+    SetBrushOrgEx(dc,0,0,nullptr);
+    StretchDIBits(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,0,0,
+      info.bmiHeader.biWidth,-info.bmiHeader.biHeight,data.data(),&info,DIB_RGB_COLORS,SRCCOPY);
+  };
+  picture(rect(24,78,672,378),bmp,thumb);
+  if(thumb.empty())label(L"Нет миниатюры",24,240,672,40,muted,0,DT_CENTER);
+  fill(dc,rect(39,93,119,27),bg,24);
+  label(L"●   ПРЕВЬЮ",39,93,119,27,blue,1,DT_CENTER);
+  btn(3,541,401,138,39,L"▶   Просмотр");
+  if(window)btn(6,40,401,139,39,paused?L"Продолжить":L"Ⅱ   Пауза",paused);
+  fill(dc,rect(712,78,384,378),panel,24);
+  if(page==0){
+    label(movieFrames(item.id)?L"ВИДЕООБОИ":L"ЖИВАЯ СЦЕНА",735,100,330,24,blue,1);
+    auto title=rect(734,130,340,74);
+    SelectObject(dc,fonts[2]);SetTextColor(dc,text);
+    DrawText(dc,wide(item.title).c_str(),-1,&title,DT_WORDBREAK|DT_NOPREFIX|DT_END_ELLIPSIS);
+    auto desc=rect(735,210,336,62);
+    SelectObject(dc,fonts[0]);SetTextColor(dc,muted);
+    DrawText(dc,description.c_str(),-1,&desc,DT_WORDBREAK|DT_NOPREFIX|DT_END_ELLIPSIS);
+    fill(dc,rect(735,279,338,1),button);
+    label(cfg.hardware?(cfg.ultra?L"Direct3D 11   ·   4K UHD":L"Direct3D 11   ·   По экрану"):L"CPU   ·   15 FPS",735,286,338,28,muted,1);
+    btn(50,735,324,235,42,L"Настройки обоев");
+    btn(5,980,324,93,42,L"Папка");
+    btn(2,735,378,338,54,L"Применить обои",true);
+  }else if(page==2){
+    label(L"Настройки",732,91,236,42,text,2);
+    btn(52,977,96,98,33,L"Готово",true);
+    btn(16,732,151,343,39,cfg.hardware?L"Графика  ·  Direct3D 11":L"Графика  ·  CPU");
+    btn(53,732,200,343,39,!cfg.hardware?L"Разрешение  ·  CPU":cfg.ultra?L"Разрешение  ·  4K UHD":L"Разрешение  ·  По экрану",cfg.hardware&&cfg.ultra);
+    btn(12,732,249,343,39,L"Автопауза в приложениях",cfg.automatic);
+    btn(13,732,298,167,39,L"Автозапуск",autorun());
+    btn(14,909,298,166,39,L"Старт в трее",cfg.minimized);
+    btn(15,732,347,343,39,L"Диагностика");
+    btn(17,732,396,343,39,L"Отключить обои");
+  }else{
+    label(L"Настройки обоев",731,88,235,38,text,3);
+    btn(52,977,90,98,32,L"Готово",true);
+    offsetX=370;offsetY=34;
+    if(!musical(item.id)&&!partySelected()&&!options)
+      label(L"Для сцены доступны качество и FPS",357,145,351,42,muted);
   if (musical(library[selection].id)) {
     label(L"Музыка обоев",357,104,342,30,text,1);
     btn(42,357,146,351,42,soundOf(library[selection].id)?L"Звук включён":L"Звук выключен",soundOf(library[selection].id));
@@ -190,17 +299,48 @@ void paint(HDC real) {
   }
   btn(10, 357, 381, 209, 35, qualityText[cfg.quality]);
   btn(11, 574, 381, 134, 35, cfg.hardware ? L"Предел " + to_wstring(cfg.cap) + L" FPS" : L"CPU · 15 FPS");
-  btn(12, 22, 448, 174, 32, L"Автопауза", cfg.automatic);
-  btn(13, 204, 448, 172, 32, L"Автозапуск", autorun());
-  btn(14, 384, 448, 178, 32, L"Старт в трее", cfg.minimized);
-  btn(15, 570, 448, 154, 32, L"Диагностика");
-  label(status, 23, 493, 695, 32, muted, 1);
-  label(!window     ? L"Закрытие окна свернёт FrostWall в трей"
-        : stopped() ? (full && !paused ? L"Автопауза" : L"На паузе")
-        : preview   ? L"Предпросмотр"
-                    : to_wstring(int(fps + .5)) +
-                        L" FPS   ·   Закройте окно, чтобы свернуть в трей",
-        245, 14, 477, 32, muted, 1, DT_RIGHT);
+    offsetX=offsetY=0;
+  }
+  label(L"Коллекция",24,471,159,47,text,2);
+  label(to_wstring(list.size()),187,475,42,40,blue,0);
+  int x=238;
+  int widths[]={64,116,112,92,86};
+  for(int n=0;n<5;n++){
+    btn(60+n,x,479,widths[n],34,categories[n],tab==n);
+    x+=widths[n]+8;
+  }
+  label(number(pos+1)+L" / "+number(int(list.size())),860,477,130,38,muted,0,DT_RIGHT);
+  btn(70,1006,477,40,38,L"❮");btn(71,1056,477,40,38,L"❯");
+  for(auto it=cards.begin();it!=cards.end();){
+    if(find(list.begin()+first,list.begin()+min(first+5,int(list.size())),it->first)==list.begin()+min(first+5,int(list.size())))it=cards.erase(it);
+    else ++it;
+  }
+  for(int i=first;i<min(first+5,int(list.size()));++i){
+    int index=list[i],left=24+216*(i-first);
+    bool active=index==selection;
+    auto& m=library[index];
+    auto [it,added]=cards.try_emplace(index);
+    auto& card=it->second;
+    if(added)card.load(m);
+    fill(dc,rect(left,532,208,119),active?blue:hover==100+index?muted:button,10);
+    picture(rect(left+2,534,204,115),card.info,card.data);
+    label(wide(m.title),left+1,656,206,32,active?blue:text,0);
+    hits.push_back({rect(left,532,208,156),100+index});
+  }
+  fill(dc,rect(24,699,1072,1),button);
+  label(status,24,705,734,42,muted,0);
+  label(L"←   →    Листать     ·     Esc    Назад",765,705,331,42,muted,1,DT_RIGHT);
+  if(prior){
+    double t=clamp((now()-started)/.245,0.,1.);
+    if(t>=1)finish();
+    else{
+      HDC old=CreateCompatibleDC(real);
+      auto saved=SelectObject(old,prior);
+      BYTE alpha=BYTE(255*(1-t*t*(3-2*t)));
+      AlphaBlend(dc,0,0,px(width),px(height),old,0,0,px(width),px(height),{AC_SRC_OVER,0,alpha,0});
+      SelectObject(old,saved);DeleteDC(old);
+    }
+  }
   BitBlt(real, 0, 0, px(width), px(height), dc, 0, 0, SRCCOPY);
   SelectObject(dc, orig);
   DeleteObject(buffer);
@@ -210,12 +350,12 @@ void adjust(int x) {
   if (drag < 0)
     return;
   if(planetSelected()){
-    cfg.orbit[drag]=clamp(int((x / scale - 490) * 1.25f),0,200);
+    cfg.orbit[drag]=clamp(int((x / scale - 860) * 1.25f),0,200);
   }else if (partySelected() && drag < 5) {
-    float u = clamp((x / scale - 490) / 160.f, 0.f, 1.f);
+    float u = clamp((x / scale - 860) / 160.f, 0.f, 1.f);
     *partySliders[drag] = int(.5f + (drag == 0 ? 55 + 70 * u : 200 * u));
   } else
-    *sliders[drag] = clamp(int((x / scale - 490) * 1.25f), 0, 200);
+    *sliders[drag] = clamp(int((x / scale - 860) * 1.25f), 0, 200);
   dirty = true;
   update();
 }
@@ -224,6 +364,19 @@ void clicked(int x, int y) {
   for (auto &r : hits)
     if (PtInRect(&r.rect, {x, y}))
       id = r.id;
+  if(!id||drag>=0)return;
+  if(id>=100){selectItem(id-100);return;}
+  if(id==70||id==71){step(id==70?-1:1);return;}
+  if(id>=60&&id<=64){
+    tab=id-60;
+    auto list=filtered();
+    if(list.empty()){tab=0;update();return;}
+    selectItem(matches(library[selection].id,tab)?selection:list.front());
+    return;
+  }
+  if(id>=50&&id<=52){
+    transition();page=id==52||page==id-49?0:id-49;hover=0;update();return;
+  }
   if (id >= 20 && id < 26) {
     drag = id - 20;
     SetCapture(form);
@@ -272,21 +425,6 @@ void clicked(int x, int y) {
   case 36:
     cfg.story = !cfg.story;
     break;
-  case 1: {
-    HMENU m = CreatePopupMenu();
-    for (int i = 0; i < int(library.size()); i++)
-      AppendMenu(m, i == selection ? MF_CHECKED : 0, 1 + i,
-                 wide(library[i].title).c_str());
-    POINT p{x, y};
-    ClientToScreen(form, &p);
-    int sel = TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, form, nullptr);
-    DestroyMenu(m);
-    if (sel) {
-      selection = sel - 1;
-      refresh();
-    }
-    break;
-  }
   case 2:
     paused = false;
     play(selection);
@@ -337,13 +475,16 @@ void clicked(int x, int y) {
   case 14:
     cfg.minimized = !cfg.minimized;
     break;
+  case 53:
   case 16: {
-    cfg.hardware = !cfg.hardware;
+    if(id==53&&!cfg.hardware)return;
+    auto &setting=id==53?cfg.ultra:cfg.hardware;
+    setting=!setting;
     if (window) {
       bool p = preview;
       releaseFrame();
       if (!play(p ? selection : current(), p)) {
-        cfg.hardware = !cfg.hardware;
+        setting=!setting;
         if (cfg.applied)
           play(current());
       }
@@ -362,7 +503,7 @@ void clicked(int x, int y) {
                                 : L"Рабочий стол · WorkerW")
                 : L"Нет подключения к рабочему столу")
         << L"\n"
-        << (gpu ? gpu->adapter : L"Обои не запущены") << L"\nРабочий набор: "
+        << (gpu ? gpu->adapter : L"Обои не запущены") << (gpu ? L"  " + to_wstring(gpu->W) + L" × " + to_wstring(gpu->H) : L"") << L"\nРабочий набор: "
         << p.WorkingSetSize << L" байт\nPrivate Bytes: " << p.PrivateUsage
         << L" байт\nЧастота: " << fixed << setprecision(1) << fps << L" FPS\n"
         << root.wstring();
@@ -377,12 +518,12 @@ void clicked(int x, int y) {
 LRESULT CALLBACK proc(HWND h, UINT u, WPARAM w, LPARAM l) {
   switch (u) {
   case WM_CREATE:
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 4; i++)
       fonts[i] =
-          CreateFont(-px(i == 2   ? 26
+          CreateFont(-px(i==3?21:i == 2   ? 26
                          : i == 1 ? 13
                                   : 15),
-                     0, 0, 0, i == 2 ? 700 : 500, FALSE, FALSE, FALSE,
+                     0, 0, 0, i >= 2 ? 700 : 500, FALSE, FALSE, FALSE,
                      DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     return 0;
   case WM_PAINT: {
@@ -397,10 +538,33 @@ LRESULT CALLBACK proc(HWND h, UINT u, WPARAM w, LPARAM l) {
   case WM_LBUTTONDOWN:
     clicked(LOWORD(l), HIWORD(l));
     return 0;
-  case WM_MOUSEMOVE:
-    if (w & MK_LBUTTON)
-      adjust(short(LOWORD(l)));
+  case WM_SIZE:
+    if(w==SIZE_MINIMIZED){finish();cards.clear();vector<BYTE>().swap(thumb);}
+    else if(form && thumb.empty())refresh();
     return 0;
+  case WM_TIMER:
+    if(w==71){if(IsIconic(h)||now()-started>=.245)finish();update();}
+    return 0;
+  case WM_KEYDOWN:
+    if(drag<0){
+      if(w==VK_LEFT||w==VK_RIGHT)step(w==VK_LEFT?-1:1);
+      if(w==VK_ESCAPE && page){transition();page=0;update();}
+    }
+    return 0;
+  case WM_MOUSEWHEEL:
+    if(drag<0)step(short(HIWORD(w))>0?-1:1);
+    return 0;
+  case WM_MOUSELEAVE:
+    hover=0;update();return 0;
+  case WM_MOUSEMOVE:{
+    if(drag>=0){adjust(short(LOWORD(l)));return 0;}
+    TRACKMOUSEEVENT track{sizeof(track),TME_LEAVE,h,0};TrackMouseEvent(&track);
+    int id=0;
+    for(auto& hit:hits)if(PtInRect(&hit.rect,{short(LOWORD(l)),short(HIWORD(l))}))id=hit.id;
+    if(id)SetCursor(LoadCursor(nullptr,IDC_HAND));
+    if(hover!=id){hover=id;update();}
+    return 0;
+  }
   case WM_LBUTTONUP:
     if (drag >= 0) {
       drag = -1;
@@ -409,6 +573,7 @@ LRESULT CALLBACK proc(HWND h, UINT u, WPARAM w, LPARAM l) {
     }
     return 0;
   case WM_CAPTURECHANGED:
+    if(drag>=0)save();
     drag = -1;
     break;
   case WM_DROPFILES: {
@@ -423,6 +588,7 @@ LRESULT CALLBACK proc(HWND h, UINT u, WPARAM w, LPARAM l) {
     DestroyWindow(h);
     return 0;
   case WM_DESTROY:
+    finish();cards.clear();hits.clear();hover=page=tab=0;drag=-1;
     for (auto f : fonts)
       DeleteObject(f);
     vector<BYTE>().swap(thumb);
@@ -434,7 +600,7 @@ LRESULT CALLBACK proc(HWND h, UINT u, WPARAM w, LPARAM l) {
 } // namespace UI
 void refreshList() {
   if (form) {
-    UI::refresh();
+    UI::tab=0;UI::cards.clear();UI::refresh();
     update();
   }
 }
@@ -442,6 +608,7 @@ void openForm() {
   if (!form) {
     UI::scale = min(GetDpiForSystem() / 96.f,
                     (GetSystemMetrics(SM_CYSCREEN) - 100) / float(UI::height));
+    UI::scale=min(UI::scale,(GetSystemMetrics(SM_CXSCREEN)-36)/float(UI::width));
     UI::refresh();
     RECT r = UI::rect(0, 0, UI::width, UI::height);
     DWORD style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
