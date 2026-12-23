@@ -1,0 +1,17 @@
+{
+  "format": "FrostWall",
+  "version": 1,
+  "id": "planet",
+  "title": "Планета попугаев",
+  "description": "Золотая орбита Бога Сони",
+  "author": "FrostWall",
+  "minEngine": "1.5",
+  "scene": "scene.json",
+  "preview": "preview.png",
+  "tags": [
+    "космос",
+    "попугаи"
+  ],
+  "license": "Logos via LobeHub MIT, see LobeIcons.txt",
+  "quality": "balanced"
+}

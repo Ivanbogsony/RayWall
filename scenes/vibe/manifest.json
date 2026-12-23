@@ -1,0 +1,18 @@
+{
+  "format": "FrostWall",
+  "version": 1,
+  "id": "vibe",
+  "title": "AI Christmas · Neural Party",
+  "description": "Десять светящихся плашек на чёрном фоне",
+  "author": "FrostWall",
+  "minEngine": "1.2",
+  "scene": "scene.json",
+  "preview": "preview.png",
+  "tags": [
+    "3D",
+    "AI"
+  ],
+  "license": "Logos via LobeHub MIT, see LobeIcons.txt",
+  "quality": "balanced"
+}
+

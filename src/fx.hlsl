@@ -12,6 +12,15 @@ float noise(float2 p){
 float4 ps(V i):SV_TARGET{
  float2 q=i.uv.zw; float4 f=i.fx;float4 c=i.col;
  float d=length(q*2-1);
+ if(f.x==8){
+   float2 uv=(q-.5)*(f.w>0?float2(f.w,1):float2(1,-f.w))+.5;
+   float2 p=clamp(uv*f.yz,.5,f.yz-.5);
+   float y=pic.Sample(samp,p/float2(f.y,f.z*1.5)).r;
+   int2 off=int2(int(p.x/2)*2,int(f.z)+int(p.y/2));
+   float u=pic.Load(int3(off,0)).r-128./255.;
+   float v=pic.Load(int3(off+int2(1,0),0)).r-128./255.;
+   return float4(saturate(1.16438*(y-16./255.)+float3(1.596*v,-.392*u-.813*v,2.017*u)),1);
+ }
  if(f.x==1){float4 tex=pic.Sample(samp,i.uv.xy);
  if(f.w!=0)tex*=saturate(.5+(length(q-f.yz)-abs(f.w))*sign(f.w)*80);
  return tex*c.a;}

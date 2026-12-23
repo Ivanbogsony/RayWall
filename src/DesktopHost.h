@@ -2,7 +2,7 @@
 #include "base.h"
 namespace DesktopHost {
 struct Shell {
-  HWND prog = nullptr, icons = nullptr, parent = nullptr;
+  HWND prog = nullptr, icons = nullptr, parent = nullptr, worker = nullptr;
   bool raised = false;
 };
 inline bool belongs(HWND h, DWORD pid) {
@@ -30,7 +30,9 @@ inline Shell locate() {
     if (!v || !belongs(v, pid))
       continue;
     s.icons = v;
-    if (w == s.prog && FindWindowExW(s.prog, nullptr, L"WorkerW", nullptr)) {
+    if (w == s.prog && (s.worker = FindWindowExW(w, nullptr, L"WorkerW", nullptr))) {
+      if (!belongs(s.worker, pid))
+        return {};
       s.raised = true;
       s.parent = s.prog;
     } else
@@ -54,11 +56,15 @@ inline HWND attach(Shell s, HINSTANCE inst, int w, int h) {
   BOOL ok = ScreenToClient(s.parent, &origin);
   HWND win =
       ok ? CreateWindowExW(
-               WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+               WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW |
+                   (s.raised ? WS_EX_LAYERED : 0),
                L"FW.Frame", L"", WS_CHILD | WS_DISABLED | WS_CLIPSIBLINGS,
                origin.x, origin.y, w, h, s.parent, nullptr, inst, nullptr)
          : nullptr;
+  // Modern Progman has no backing bitmap. Give the child its own opaque
+  // redirected surface for GDI and blt-model DXGI presentation.
   if (win && (GetParent(win) != s.parent ||
+              (s.raised && !SetLayeredWindowAttributes(win, 0, 255, LWA_ALPHA)) ||
               !SetWindowPos(win, s.raised ? s.icons : HWND_BOTTOM, origin.x,
                             origin.y, w, h, SWP_NOACTIVATE))) {
     DestroyWindow(win);
@@ -66,6 +72,33 @@ inline HWND attach(Shell s, HINSTANCE inst, int w, int h) {
   }
   SetThreadDpiAwarenessContext(old);
   return win;
+}
+inline bool before(HWND first, HWND second) {
+  HWND h = first;
+  for (int i = 0; h && i < 2048; ++i) {
+    h = GetWindow(h, GW_HWNDNEXT);
+    if (h == second && h)
+      return true;
+  }
+  return false;
+}
+inline bool valid(const Shell &s, HWND win) {
+  if (!IsWindow(win) || !IsWindowVisible(win) || GetParent(win) != s.parent ||
+      !IsWindow(s.icons) || !IsWindow(s.prog))
+    return false;
+  if (!s.raised)
+    return before(GetParent(s.icons), s.parent);
+  BYTE alpha = 0;
+  DWORD flags = 0;
+  return GetParent(s.icons) == s.prog && GetParent(s.worker) == s.prog &&
+         GetLayeredWindowAttributes(win, nullptr, &alpha, &flags) &&
+         (flags & LWA_ALPHA) && alpha == 255 &&
+         before(s.icons, win) && before(win, s.worker);
+}
+inline bool show(const Shell &s, HWND win) {
+  return SetWindowPos(win, s.raised ? s.icons : HWND_TOP, 0, 0, 0, 0,
+                      SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW)
+         && valid(s, win);
 }
 inline bool fullscreen(HWND render) {
   HWND w = GetForegroundWindow();
@@ -81,14 +114,11 @@ inline bool fullscreen(HWND render) {
   if (!wcscmp(name, L"Progman") || !wcscmp(name, L"WorkerW") ||
       !wcscmp(name, L"Shell_TrayWnd"))
     return false;
-  RECT r;
-  if (!GetClientRect(w, &r))
-    return false;
-  POINT p{};
-  if (!ClientToScreen(w, &p))
-    return false;
-  return p.x <= 0 && p.y <= 0 &&
-         p.x + r.right >= GetSystemMetrics(SM_CXSCREEN) &&
-         p.y + r.bottom >= GetSystemMetrics(SM_CYSCREEN);
+  MONITORINFO mi{sizeof(MONITORINFO)};
+  auto mainScreen = MonitorFromPoint(POINT{0,0}, MONITOR_DEFAULTTOPRIMARY);
+  RECT r{};
+  if(!GetMonitorInfo(mainScreen,&mi) || !GetWindowRect(w,&r)) return false;
+  RECT a=mi.rcWork;
+  return r.left<=a.left && r.top<=a.top && r.right>=a.right && r.bottom>=a.bottom;
 }
 } // namespace DesktopHost

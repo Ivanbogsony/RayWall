@@ -50,14 +50,20 @@ void hr(HRESULT r, const char *s) {
 }
 P home, root;
 struct Settings {
-  int quality = 1, cap = 60, snow = 100, wind = 100, light = 100, flicker = 100,
+  int quality = 1, cap = 30, snow = 100, wind = 100, light = 100, flicker = 100,
       warm = 100, activity = 1, motion = 100;
-  bool automatic = true, minimized = false, dance = true, applied = false, hardware=false;
-  string id = "winter";
+  bool automatic = true, minimized = false, dance = true, applied = false, hardware=true;
+  int tileSize=100, drift=100, spin=100, neon=100, flakes=65, models=1023;
+  bool collide=true, interact=true, festive=true, fireworks=true, countdown=true, story=true;
+  array<int,6> orbit={100,100,100,100,100,100};
+  bool pilot=true, tracking=true, beatSound=false, movieSound=false;
+  string id = "planet";
   NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(Settings, quality, cap, snow,
                                               wind, light, flicker, warm,
                                               activity, motion, automatic,
-                                              minimized, dance, applied, id,hardware)
+                                              minimized, dance, applied, id,hardware,
+                                              tileSize, drift, spin, neon, flakes, models,
+                                              collide, interact, festive, fireworks, countdown, story,orbit,pilot,tracking,beatSound,movieSound)
 } cfg;
 bool plain(P f) {
   auto a = GetFileAttributesW(f.c_str());
@@ -152,6 +158,7 @@ struct Vertex {
 };
 #include "software.h"
 struct GPU {
+  HWND output;
   unique_ptr<Surface> cpu;
   ComPtr<ID3D11Device> dev;
   ComPtr<ID3D11DeviceContext> ctx;
@@ -171,9 +178,14 @@ struct GPU {
   Vertex *buf = nullptr;
   Tex *tex = nullptr;
   int mode = 0;
-  GPU(HWND win, int w, int h) : W(w), H(h) {
+  GPU(HWND win, int w, int h, bool nativeMovie=false) : output(win), W(w), H(h) {
     if(!cfg.hardware){
-      adapter=L"CPU · Win32 DIB";cpu=make_unique<Surface>(win,w,h);return;
+      if(win && !nativeMovie && double(w)*h > 960.*540){
+        double scale=sqrt(960.*540/(double(w)*h));
+        W=max(1,int(round(w*scale))); H=max(1,int(round(h*scale)));
+      }
+      adapter=L"CPU · "+to_wstring(W)+L"×"+to_wstring(H)+L" · 15 FPS";
+      cpu=make_unique<Surface>(win,W,H);return;
     }
     DXGI_SWAP_CHAIN_DESC sd = {};
     sd.BufferDesc.Width = w;
@@ -294,3 +306,4 @@ struct GPU {
     hr(swap->Present(0, 0), "Present");
   }
 };
+

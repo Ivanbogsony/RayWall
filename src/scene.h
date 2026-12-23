@@ -1,5 +1,8 @@
 #pragma once
 #include "base.h"
+inline int movieFrames(const string& id){
+  return id=="ascension"?1004:id=="chess"?1140:id=="prism"?780:0;
+}
 struct Manifest {
   P dir;
   string id, title, preview;
@@ -11,8 +14,8 @@ Manifest manifest(P path) {
          preview = str(j, "preview");
   check(str(j, "format") == "FrostWall" && integer(j, "version", 0, 1, 1) == 1,
         "manifest.json: нужен FrostWall 1");
-  check(str(j, "minEngine") == "1.0",
-        "Требуемый движок " + str(j, "minEngine") + ", установлен 1.0");
+  check((movieFrames(id) && str(j,"minEngine")=="2.0") || (id=="ascension" && (str(j,"minEngine")=="1.7" || str(j,"minEngine")=="1.8")) || str(j, "minEngine") == "1.0" || (id=="vibe" && str(j,"minEngine")=="1.2") || (id=="planet" && str(j,"minEngine")=="1.5"),
+        "Требуемый движок " + str(j, "minEngine") + ", установлен 2.0 beta");
   check(safe(id) && !title.empty() && title.size() < 200 &&
             str(j, "scene") == "scene.json" &&
             (preview.empty() || preview == "preview.png"),
@@ -194,6 +197,8 @@ int indexOf(const vector<string> &v, string s) {
   return int(it - v.begin());
 }
 struct Scene {
+  Pt gaze{}, velocity{};
+  double gazeClock=0;
   Manifest info;
   GPU *g;
   map<string, Clip> clips;
@@ -388,5 +393,10 @@ struct Scene {
         throw runtime_error("scene.json layers[" + to_string(layers.size()) +
                             "]: " + e.what());
       }
+    if(info.id=="planet")
+      check(textures.count("assets/world.png") && textures.count("assets/faces.png") &&
+            textures.count("assets/king.png") && textures.count("assets/sony.png"),"Нет текстур планеты");
+    if(info.id=="vibe")
+      check(textures.count("assets/faces.png") && textures.count("assets/type.png") && textures.count("assets/sony.png"),"Нет текстур Neural Party");
   }
 };

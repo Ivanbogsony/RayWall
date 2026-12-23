@@ -115,9 +115,17 @@ struct Surface{
  }}
  void present(){
  dispatch();
+ if(!win)return; // Offline thumbnail renderer.
  HDC dc=GetDC(win);if(!dc)throw runtime_error("Не удалось получить DC");
- int rc=SetDIBitsToDevice(dc,0,0,w,h,0,0,0,h,screen.data(),&bmi,DIB_RGB_COLORS);
- ReleaseDC(win,dc);if(!rc&&!IsWindow(win))throw runtime_error("Рабочий стол пересоздан");
+ RECT bounds{};GetClientRect(win,&bounds);
+ int rc=(bounds.right==w&&bounds.bottom==h)?
+   SetDIBitsToDevice(dc,0,0,w,h,0,0,0,h,screen.data(),&bmi,DIB_RGB_COLORS):
+   StretchDIBits(dc,0,0,bounds.right,bounds.bottom,0,0,w,h,screen.data(),&bmi,DIB_RGB_COLORS,SRCCOPY);
+ RECT clip{};
+ bool failed=(rc==0||rc==int(GDI_ERROR)) && GetClipBox(dc,&clip)!=NULLREGION;
+ ReleaseDC(win,dc);
+ if(!IsWindow(win))throw runtime_error("Рабочий стол пересоздан");
+ if(failed)throw runtime_error("Windows не приняла кадр обоев (GDI)");
  }
 };
 

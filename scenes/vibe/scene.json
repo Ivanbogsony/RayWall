@@ -1,0 +1,26 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "fit": "contain",
+  "parameters": [],
+  "layers": [
+    {
+      "type": "image",
+      "file": "assets/sony.png",
+      "w": 77,
+      "h": 60
+    },
+    {
+      "type": "image",
+      "file": "assets/faces.png",
+      "w": 864,
+      "h": 864
+    },
+    {
+      "type": "image",
+      "file": "assets/type.png",
+      "w": 768,
+      "h": 576
+    }
+  ]
+}
