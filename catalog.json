@@ -1,0 +1,306 @@
+[
+  {
+    "id": "planet",
+    "title": "Планета попугаев",
+    "desc": "Золотая орбита Бога Сони",
+    "size": 6103421,
+    "parts": 1,
+    "hash": "9605a9d10eaef387e027b1341430de3ee94297b0d586974ae45b6801287738c6",
+    "group": 0
+  },
+  {
+    "id": "winter",
+    "title": "Новогодняя ночь с твоим попугаем",
+    "desc": "Зимний вечер у камина",
+    "size": 8954876,
+    "parts": 1,
+    "hash": "e579971a6441d99504754a032771ac764c38362483be3c3fa6dc1115d726e2c0",
+    "group": 0
+  },
+  {
+    "id": "tinsel",
+    "title": "Попугай украл Новый год",
+    "desc": "Лучик наряжает ёлку, прячет конфеты и засыпает на ветке. В полночь за окном вспыхивает салют.",
+    "size": 5564650,
+    "parts": 1,
+    "hash": "9ddc0e56b550e13d8bca8d973cee6b8b73917e652f58bbdf1617157064f73dee",
+    "group": 0
+  },
+  {
+    "id": "vibe",
+    "title": "AI Christmas · Neural Party",
+    "desc": "Десять светящихся плашек на чёрном фоне",
+    "size": 1605653,
+    "parts": 1,
+    "hash": "b99fbe47eabba428218f3dce56472f306ecd942b039add32a628404c02263f1e",
+    "group": 0
+  },
+  {
+    "id": "ascension",
+    "title": "Mogging Ascension",
+    "desc": "Семь ударов и король попугаев",
+    "size": 112545295,
+    "parts": 6,
+    "hash": "069b24ccae6bb1ca74e76c6c328939fd3be859cb656aa64b2e7c870080cebe53",
+    "group": 0
+  },
+  {
+    "id": "luchik",
+    "title": "Лучик · Пожиратель миров",
+    "desc": "Одна семечка — и целая вселенная. В ролике есть яркие вспышки.",
+    "size": 115705507,
+    "parts": 6,
+    "hash": "2659ee0aecc52e9dd7a223cc4a92580d170e2ff0a3fd3aa278a01770fbd8a765",
+    "group": 0
+  },
+  {
+    "id": "solar",
+    "title": "Лучик · Золотая корона",
+    "desc": "Приз рулетки. Золотые искры и мерцание звёзд.",
+    "size": 5129466,
+    "parts": 1,
+    "hash": "2c00dda040e3674335c6fb5ead5db0323972884224e694892b462986f4eb5c68",
+    "group": 0
+  },
+  {
+    "id": "alien",
+    "title": "Alien • На орбите",
+    "desc": "Космический эдит",
+    "size": 4641039,
+    "parts": 1,
+    "hash": "1f52088f52d90e84f7083164d8b94e7a15a21a50b9d31243be4c773006433320",
+    "group": 1
+  },
+  {
+    "id": "alienbeat",
+    "title": "Alien • В ритме",
+    "desc": "Космический эдит",
+    "size": 5833253,
+    "parts": 1,
+    "hash": "1fec68f78be82d0364d9f1dafaa36f0e4b9cb0b7233cdffb8e2c2b5a9ff6d603",
+    "group": 1
+  },
+  {
+    "id": "plume_tint",
+    "title": "Плюм за рулём · Тонировка",
+    "desc": "Белый УАЗ Патриот мчит по снегу по горной дороге. За рулём — волнистый попугай в красном колпаке.",
+    "size": 5301440,
+    "parts": 1,
+    "hash": "dd71db8c8757c6963ffc34e7f3897b295ded2e2bb6fe5164d9c99936d8e6ae09",
+    "group": 1
+  },
+  {
+    "id": "xperia_moon",
+    "title": "Xperia • Лунное озеро",
+    "desc": "Sony Xperia и шесть друзей над ночным озером. Цикл 24 секунды.",
+    "size": 3450956,
+    "parts": 1,
+    "hash": "0ab353ab4eaaf3b02a705aeef2b5f6a506e39fec52c5a14d088406aa4cd2ab9b",
+    "group": 1
+  },
+  {
+    "id": "chess",
+    "title": "BOGSONY Chess",
+    "desc": "1280 × 720 · 30 / 60 FPS",
+    "size": 27142245,
+    "parts": 2,
+    "hash": "ccd52212f14d8de982de48632e5e1f3069fa480e479249050ab5cd0323eb73ec",
+    "group": 1
+  },
+  {
+    "id": "prism",
+    "title": "BOGSONY Prism",
+    "desc": "1280 × 720 · 30 / 60 FPS",
+    "size": 18827589,
+    "parts": 1,
+    "hash": "86a6df62bf0ac0540ab18476b07d84a153dd23191f549917609c83d3e09cf15e",
+    "group": 1
+  },
+  {
+    "id": "iris_storm_ascii",
+    "title": "Iris Storm • ASCII",
+    "desc": "Радужка следует за курсором. Вспышки молний и моргание.",
+    "size": 5291332,
+    "parts": 1,
+    "hash": "4357063fd9733c3a2ee953eae92ced060844d20b1086611529086d2e2abb23be",
+    "group": 2
+  },
+  {
+    "id": "cava",
+    "title": "CAVA · Полярный звук",
+    "desc": "Спектр звука системы. В предпросмотре показан деморежим.",
+    "size": 61226,
+    "parts": 1,
+    "hash": "6edf06d7ed238ba864f19e35dd677164fd1bb25e482f203b9b719cf8fd2a0e54",
+    "group": 2
+  },
+  {
+    "id": "launch",
+    "title": "AI Dock · BETA",
+    "desc": "Двойной щелчок по значку открывает приложение. Бета-версия может работать нестабильно.",
+    "size": 1392808,
+    "parts": 1,
+    "hash": "44fdeb4ff38f7a4391b8c39de1160550ed1f696311347bb2f08a220890a949ac",
+    "group": 2
+  },
+  {
+    "id": "vid_360_uaz",
+    "title": "Лучик за рулём",
+    "desc": "Зимняя поездка на УАЗе. Наведите мышь на магнитолу и нажмите на её экран.",
+    "group": 0,
+    "parts": 1,
+    "size": 2738194,
+    "hash": "743011c9783d5468d63b8d65981d7e38edd91779048ff092638a7b8844c99cfb",
+    "cover": "e8caf5aaa2957829a6b4853316b542e8a3a25b56cf9f4cbb0f0134fbfe135f7e"
+  },
+  {
+    "id": "vid_450_gold",
+    "title": "Гаргантюа · ASCII",
+    "desc": "Тёплый аккреционный диск и гравитационная линза из символов",
+    "group": 2,
+    "parts": 1,
+    "size": 5797524,
+    "hash": "f6e64edd192eed5e670a1220926f89d070fdac066219c1a39b53293bfd3861e1",
+    "cover": "ab1b59cb8f64abe0d6a2cc9f159791604facb17317b2540aa0ada6fc9766ffcd"
+  },
+  {
+    "id": "vid_450_hole",
+    "title": "Горизонт событий",
+    "desc": "Спокойное течение символов вокруг чёрной дыры · ASCII",
+    "group": 2,
+    "parts": 1,
+    "size": 5805862,
+    "hash": "f03c99c869c4e907467ccdf8cdb6c9acb9960d650cc34d9234502cde6be357da",
+    "cover": "f04a857e787e72e556d2dc4c34dc55c5469e318a2ccfff7eadd9545c0cac0e7a"
+  },
+  {
+    "id": "vid_300_sony",
+    "title": "Sony AI · B",
+    "desc": "Сони ИИ · хром, волны света и ледяной тоннель",
+    "group": 1,
+    "parts": 1,
+    "size": 1926461,
+    "hash": "220cf8a121e6b9e386b11a3ca3319d4dfd44883024e9de805c89db1ec84ac14d",
+    "cover": "c8fdab5128d0bde65ef0b1569736d508f26dd70eac1ac662217d3021e12e3676"
+  },
+  {
+    "id": "vid_300_touch",
+    "title": "Прикосновение",
+    "desc": "Руки и вращающийся логотип Sony · Bogsony AI",
+    "group": 0,
+    "parts": 1,
+    "size": 1851269,
+    "hash": "275e00ba600ad9f8b92bb0a5c4e8e06d6b0c5ed731ebb9082048b014b3779f5c",
+    "cover": "adf059905e661e07d8cfe644041a95013f9f1c1acb61015ee50cbbb2dd580b05"
+  },
+  {
+    "id": "vid_300_bog4",
+    "title": "Орбита Сони",
+    "desc": "Нейросети вокруг Сони ИИ · Bogsony AI",
+    "group": 0,
+    "parts": 1,
+    "size": 1968401,
+    "hash": "ccfc21bdaaaa30f6d529a8008e9c2f522dd6b7922c67457f0d081f74996eca22",
+    "cover": "50c54a56ee7a925b2c0e02fd35c1fdf95714148ef0469ff1099349758ca90bd7"
+  },
+  {
+    "id": "vid_300_bog6",
+    "title": "Созвездие",
+    "desc": "Импульсы света связывают нейросети · Bogsony AI",
+    "group": 0,
+    "parts": 1,
+    "size": 2000140,
+    "hash": "bb486244822a3ee1485b66b00c456578756ef878e8f19705fa3b727e79f27bb5",
+    "cover": "c743c5ce66e007c75ca6b2b0ffbb2e461341aafdd095dba547eacae3beb6138c"
+  },
+  {
+    "id": "vid_300_bog0",
+    "title": "Бог Сони ИИ",
+    "desc": "Неоновое стекло и хром · Bogsony AI",
+    "group": 0,
+    "parts": 1,
+    "size": 1900344,
+    "hash": "8b005991e012b6e49c939af6e7bcd5f35350491fcb99455b477f71aebc8ef9d4",
+    "cover": "87cd9611dc21d40daea2fb370fe488dc8328ffdd28fdd2239910c6922590cebe"
+  },
+  {
+    "id": "vid_300_bog5",
+    "title": "Карусель ИИ",
+    "desc": "Стеклянные плитки на тёмном фоне · Bogsony AI",
+    "group": 0,
+    "parts": 1,
+    "size": 1971149,
+    "hash": "05e806acf51e62a3df5d16361a0bbdbaf528702e50cd65fc1b85ba6883ca9910",
+    "cover": "0142cabeeaba8fa3c43298b452de30b9600bd56675d721df85612c87b4e7853d"
+  },
+  {
+    "id": "vid_300_bog13",
+    "title": "Гирлянда ИИ",
+    "desc": "Нейросети на светящихся нитях · Bogsony AI",
+    "group": 0,
+    "parts": 1,
+    "size": 1988412,
+    "hash": "5dab5b2fd8671c1c72d3886d88b9c0955e45d1c3c7c4a389a1071984158eec39",
+    "cover": "2aae98c648a00ba018a7050515dea872821b75d55d64666f0190281473bf12ec"
+  },
+  {
+    "id": "vid_300_bog8",
+    "title": "Ёлка нейросетей",
+    "desc": "Праздничная спираль огней · Bogsony AI",
+    "group": 0,
+    "parts": 1,
+    "size": 1961217,
+    "hash": "10f99374b22f12970e357bc3b333d48887cf5b42a687c7c9cfbf97598e2bda3d",
+    "cover": "5875147e33167d1249451bfed3d5a5be0f700ecf386d42cc9e497dd5c6e936e4"
+  },
+  {
+    "id": "vid_1440_qhd_alpine",
+    "title": "Лучик · Альпийский экспресс",
+    "desc": "Full HD · 60 FPS",
+    "group": 0,
+    "size": 86472387,
+    "parts": 5,
+    "hash": "7f860ea9bcfd576dae1084c319f633e187b258a65541fbacb6bc58b51285e520",
+    "cover": "beec823c4d2a400cfdb06a29df19f1ab69be9202be95662bb634cf1a3ed69fa7"
+  },
+  {
+    "id": "vid_1440_qhd_venice",
+    "title": "Лучик · Круиз по Венеции",
+    "desc": "Full HD · 60 FPS",
+    "group": 0,
+    "size": 83807959,
+    "parts": 5,
+    "hash": "d884cae6f1e2e0cd5cc190f5a8ecaae4785485e1a5130124e19e3150e340994c",
+    "cover": "b0ecbecc203671e345879184c1ef3f11c9b914ba3c2c95bf386309d137f4dae2"
+  },
+  {
+    "id": "vid_480_saturn",
+    "title": "Лучик · Кольца Сатурна",
+    "desc": "Full HD · 30 FPS",
+    "group": 0,
+    "size": 34647982,
+    "parts": 2,
+    "hash": "9aa10e18edc6b40b8c7dcef8f41cb9a8e26281a3dcdb0140ec6d0310305c7f14",
+    "cover": "70c20b27abd6cf6822053f6b60d349012c638ac7a42fc1e81dc7785e0c89c884"
+  },
+  {
+    "id": "vid_720_winter",
+    "title": "Лучик · Зимний лес",
+    "desc": "Full HD · 30 FPS",
+    "group": 0,
+    "size": 48292447,
+    "parts": 3,
+    "hash": "bb9a2119b258ff2a877e789ebd114c20b2373a3e5720e411095761ba084f8494",
+    "cover": "92fea91b1e2465e58c2e59e515a578faef2e7d29982c0190371dd94ce371f5e0"
+  },
+  {
+    "id": "cosmic_cat_drift",
+    "title": "Кот на метеорите",
+    "desc": "Фотореалистичный кот в глубоком космосе, планеты и мерцающие звёзды",
+    "group": 2,
+    "size": 2457146,
+    "parts": 1,
+    "hash": "0c5d415ba0a2bce89b68688b38c0da160953ee3e37cdbaff2e53b2801e8aa034",
+    "cover": "650d1443aa66e7ff2afcb17f4feb6c1c54ad2912ef2f7f47f429b5dad5c75ba8"
+  }
+]
